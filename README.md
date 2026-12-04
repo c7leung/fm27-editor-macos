@@ -2,6 +2,10 @@
 
 [中文](#中文) · [English](#english)
 
+![球员编辑界面 / Player editor](screenshots/main-window.png)
+
+![俱乐部概览 / Club overview](screenshots/club-window.png)
+
 ## 中文
 
 FM27 Editor 是面向 Steam 版 Football Manager 27、运行在 Apple 芯片 Mac 上的实时编辑器，支持简体中文和英文界面。选中球队和球员后，可以查看详细数据，或调整球员和俱乐部的常用数值。
