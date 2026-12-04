@@ -1,0 +1,85 @@
+#!/bin/bash
+set -eu
+
+resources="$(cd "$(dirname "$0")/../Resources" && pwd)"
+python=/Library/Frameworks/Python.framework/Versions/3.14/bin/python3
+game=/Applications/fm.app/Contents/Game/fm.app
+binary="$game/Contents/MacOS/Football Manager 27"
+language_file="$HOME/Library/Application Support/FM27 Editor/language"
+language=zh
+if [ -r "$language_file" ]; then
+    IFS= read -r language < "$language_file" || true
+fi
+
+fail() {
+    local message="$1"
+    if [ "$language" = en ]; then
+        message="$2"
+    fi
+    /usr/bin/osascript - "$message" <<'APPLESCRIPT'
+on run argv
+    display alert "FM27 Editor" message (item 1 of argv) as warning
+end run
+APPLESCRIPT
+    exit 1
+}
+
+if [ ! -x "$python" ]; then
+    python="$(command -v python3 || true)"
+fi
+[ -n "$python" ] && "$python" -c 'import tkinter, tomllib' 2>/dev/null ||
+    fail "需要安装带 Tkinter 的 Python 3.11 或以上版本。" \
+         "Install Python 3.11 or later with Tkinter support."
+[ -x "$binary" ] || fail "找不到 /Applications/fm.app 内的 Football Manager 27。" \
+                        "Football Manager 27 could not be found inside /Applications/fm.app."
+
+umask 077
+runtime="$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)"
+runtime="$(cd "$runtime" && pwd -P)/fm27-editor"
+mkdir -p "$runtime"
+[ ! -L "$runtime" ] && [ -O "$runtime" ] || fail "无法建立编辑器的临时目录。" \
+                                              "Could not create the editor's temporary directory."
+chmod 700 "$runtime"
+export FM27_SOCK="$runtime/editor.sock"
+core_log="$runtime/core.log"
+
+ping() {
+    "$python" - <<'PY'
+import os
+import socket
+
+try:
+    with socket.socket(socket.AF_UNIX) as connection:
+        connection.settimeout(0.4)
+        connection.connect(os.environ["FM27_SOCK"])
+        connection.sendall(b"PING\n")
+        reply = connection.recv(64)
+except OSError:
+    raise SystemExit(1)
+raise SystemExit(reply != b"OK pong\n")
+PY
+}
+
+if ! ping; then
+    if /usr/bin/pgrep -x 'Football Manager 27' >/dev/null; then
+        fail "Football Manager 27 已经运行。请在游戏内正常退出，再从 FM27 Editor 启动。" \
+             "Football Manager 27 is already running. Quit it from within the game, then open FM27 Editor."
+    fi
+    [ ! -S "$FM27_SOCK" ] || rm -f "$FM27_SOCK"
+    /usr/bin/open -a "$game" \
+        --env "DYLD_INSERT_LIBRARIES=$resources/libfm27core.dylib" \
+        --env "FM27_SOCK=$FM27_SOCK" \
+        --env "FM27_CORE_LOG=$core_log" ||
+        fail "无法通过 FM27 Editor 启动游戏。" "FM27 Editor could not start Football Manager 27."
+    for ((attempt=0; attempt<45; attempt++)); do
+        if ping; then
+            break
+        fi
+        sleep 1
+    done
+    ping || fail "游戏编辑接口未就绪。请确认游戏已正常启动。" \
+                 "The editor connection is unavailable. Make sure Football Manager 27 has started."
+fi
+
+export PYTHONDONTWRITEBYTECODE=1
+exec "$python" "$resources/src/editor.py"

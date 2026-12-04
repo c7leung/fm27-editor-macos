@@ -1,0 +1,13 @@
+# 第三方来源与许可
+
+## FMLibreEditor
+
+以下三个 TOML 文件来自 [FMLibreEditor](https://github.com/tozmoz/FMLibreEditor)。感谢维护者 **tozmoz** 和上游贡献者。上游以 GPL-3.0-or-later 发布。这三份文件保留了原始内容和注释，并已和下列提交逐字节核对。
+
+| 本仓库文件 | 上游固定版本 |
+| --- | --- |
+| `source/layout-macos.toml` | [macOS 字段布局，提交 d059774](https://github.com/tozmoz/FMLibreEditor/blob/d05977441b392359e5d0034ef0816bf20dd5f461/profiles/fm27/layout-macos.toml) |
+| `source/profiles/steam-26385295-macos-arm64.toml` | [Steam 26385295 配置，提交 d059774](https://github.com/tozmoz/FMLibreEditor/blob/d05977441b392359e5d0034ef0816bf20dd5f461/profiles/fm27/steam-26385295-macos-arm64.toml) |
+| `source/profiles/steam-26797085-macos-arm64.toml` | [Steam 26797085 配置，提交 705a0f0](https://github.com/tozmoz/FMLibreEditor/blob/705a0f0c74265140f0ced0f476813e0bf7d5b1a6/profiles/fm27/steam-26797085-macos-arm64.toml) |
+
+构建脚本从上游配置生成用于本项目 C 组件的版本表。完整许可证和上游声明见以下链接。[LICENSE](LICENSE) · [FMLibreEditor 许可声明](https://github.com/tozmoz/FMLibreEditor#license)
