@@ -1,5 +1,17 @@
 # FM27 Editor for macOS
 
+**FM27 Editor for Apple Silicon Mac (Steam)** · Free · 简体中文 / English
+
+专门给 M 系列 Mac 上 Steam Football Manager 27 玩家的轻量实时编辑器，自带简体中文和英文。主打日常快速改球员和俱乐部，不做国家、赛事、复杂转会条款等深度编辑，以降低误操作风险。
+
+A lightweight real-time editor for Steam Football Manager 27 on Apple silicon Macs, with Simplified Chinese and English interfaces. It focuses on everyday player and club edits, not deep editing of nations, competitions, or complex transfer clauses, so there is less risk of accidental changes.
+
+- **许可 / License** · 开源，采用 [GPL-3.0-or-later](LICENSE)
+- **兼容 / Compatibility** · Apple 芯片 Mac；仅 Steam 桌面版 FM27，并且安装在 `/Applications/fm.app`。目前内置 **27.0.1**（Steam 构建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 配置。1.1 已在 27.1.1 的单人存档上验收。
+- **不支持 / Not supported** · Intel Mac、Epic 版、Football Manager Touch、Windows，以及未安装在 `/Applications/fm.app` 的路径。只建议用于单人存档。
+- **签名 / Signing** · 本机构建，使用临时签名，尚未经过 Apple 公证。
+- **SIP** · 使用本编辑器不需要关闭 SIP。 / You do not need to turn off SIP.
+
 [中文](#中文) · [English](#english)
 
 ![球员编辑界面 / Player editor](screenshots/main-window.png)
@@ -8,9 +20,7 @@
 
 ## 中文
 
-FM27 Editor 是面向 Steam 版 Football Manager 27、运行在 Apple 芯片 Mac 上的实时编辑器，支持简体中文和英文界面。选中球队和球员后，可以查看详细数据，或调整球员和俱乐部的常用数值。
-
-本项目目前完全依靠 vibe coding 完成，之后有时间会再把应用写完整。
+FM27 Editor 面向想快速修改球员 CA／PA、伤病、体能与士气、合同，以及俱乐部预算和设施的普通玩家，不用做复杂配置。选中球队和球员后，可以查看详细数据，或调整常用数值。
 
 ### 能做什么
 
@@ -50,6 +60,23 @@ python3 build.py
 
 只建议用于单人存档。
 
+### 常见问题
+
+**游戏更新补丁后怎么办？**  
+目前按 Steam 构建号适配。如果游戏更新后构建号变了，编辑器可能会提示当前构建未受支持。这时先不要继续改档，等本项目补上对应构建的配置后再用。
+
+**打开时提示“无法验证开发者”怎么办？**  
+这个应用是本机构建、使用临时签名，尚未经过 Apple 公证，系统可能拦截。请先尝试打开，如果被拦截，再到「系统设置 → 隐私与安全性」里允许打开这个应用。仓库目前不提供已公证的安装包，需要自行构建。
+
+**需要关闭 SIP 吗？**  
+不需要。使用本编辑器不必关闭或调整 SIP。
+
+**不支持什么？**  
+不支持 Intel Mac、Epic 版、Football Manager Touch、Windows，以及未安装在 `/Applications/fm.app` 的路径。也不做国家、赛事、复杂转会条款等深度编辑。只建议用于单人存档。
+
+**怎么备份存档？**  
+使用前先为单人存档留一份备份。修改先写入正在运行的游戏，必须在 FM27 里保存存档后才会保留。
+
 ### 上游
 
 字段布局和 Steam 构建配置来自 [FMLibreEditor](https://github.com/tozmoz/FMLibreEditor)。具体文件、固定提交和许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
@@ -58,11 +85,11 @@ python3 build.py
 
 本项目按 [GPL-3.0-or-later](LICENSE) 发布。Football Manager 及相关商标归各自权利人所有。本项目是独立社区项目，使用风险自负。
 
+本项目目前完全依靠 vibe coding 完成，之后有时间会再把应用写完整。
+
 ## English
 
-FM27 Editor is a real-time editor for the Steam version of Football Manager 27 on Apple silicon Macs. It has Simplified Chinese and English interfaces. After you select a club and a player, you can inspect detailed data or change common player and club values.
-
-This project was put together entirely with vibe coding; I'll flesh the app out more thoroughly when I have time.
+FM27 Editor is for everyday players who want to quickly change player CA/PA, injuries, condition and morale, contracts, and club budgets and facilities, without a complicated setup. After you select a club and a player, you can inspect detailed data or change common values.
 
 ### What it can do
 
@@ -102,6 +129,23 @@ In the macOS menu bar, choose **Language / 语言**, then **English** or **简�
 
 Use this only with single-player saves.
 
+### FAQ
+
+**What happens after a game update?**  
+The editor is matched to Steam build numbers. If an update changes the build number, the editor may report that the current build is not supported. Do not keep editing that save until this project has a profile for the new build.
+
+**What if macOS says it can't verify the developer?**  
+The app is built locally with an ad-hoc signature and is not notarized by Apple, so macOS may block it. Try opening it, then allow it in System Settings → Privacy & Security if it is blocked. This repository does not ship a notarized build; you need to build it yourself.
+
+**Do I need to turn off SIP?**  
+No. You do not need to turn off or adjust SIP to use this editor.
+
+**What is not supported?**  
+Intel Macs, the Epic version, Football Manager Touch, Windows, and game installs that are not at `/Applications/fm.app` are not supported. The editor also does not offer deep editing of nations, competitions, or complex transfer clauses. Use this only with single-player saves.
+
+**How do I back up my save?**  
+Back up your single-player save before you start. Changes are written into the running game first, and only become permanent after you save inside FM27.
+
 ### Upstream
 
 Field layouts and Steam build profiles come from [FMLibreEditor](https://github.com/tozmoz/FMLibreEditor). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the exact files, pinned commits, and licenses.
@@ -109,3 +153,5 @@ Field layouts and Steam build profiles come from [FMLibreEditor](https://github.
 ### License
 
 This project is released under [GPL-3.0-or-later](LICENSE). Football Manager and related trademarks belong to their respective owners. This is an independent community project. Use at your own risk.
+
+This project was put together entirely with vibe coding; I'll flesh the app out more thoroughly when I have time.
