@@ -2,6 +2,8 @@
 
 **FM27 Editor for Apple Silicon Mac (Steam)** · Free · 简体中文 / English
 
+！！注意：目前仓库为开源项目，还在开发直接可用的APP，可以先用任何agent帮你先安装！
+
 专门给 M 系列 Mac 上 Steam Football Manager 27 玩家的轻量实时编辑器，自带简体中文和英文。主打日常快速改球员和俱乐部，不做国家、赛事、复杂转会条款等深度编辑，以降低误操作风险。
 
 A lightweight real-time editor for Steam Football Manager 27 on Apple silicon Macs, with Simplified Chinese and English interfaces. It focuses on everyday player and club edits, not deep editing of nations, competitions, or complex transfer clauses, so there is less risk of accidental changes.
