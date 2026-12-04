@@ -2,6 +2,7 @@
 set -eu
 
 resources="$(cd "$(dirname "$0")/../Resources" && pwd)"
+bundled="$resources/runtime/editor-runtime"
 python=/Library/Frameworks/Python.framework/Versions/3.14/bin/python3
 game=/Applications/fm.app/Contents/Game/fm.app
 binary="$game/Contents/MacOS/Football Manager 27"
@@ -24,12 +25,20 @@ APPLESCRIPT
     exit 1
 }
 
-if [ ! -x "$python" ]; then
-    python="$(command -v python3 || true)"
+if [ -x "$bundled" ]; then
+    editor=("$bundled")
+else
+    if [ ! -x "$python" ]; then
+        python="$(command -v python3 || true)"
+    fi
+    [ -n "$python" ] || fail "需要安装带 Tkinter 的 Python 3.11 或以上版本。" \
+                            "Install Python 3.11 or later with Tkinter support."
+    editor=("$python" "$resources/src/standalone.py")
 fi
-[ -n "$python" ] && "$python" -c 'import tkinter, tomllib' 2>/dev/null ||
-    fail "需要安装带 Tkinter 的 Python 3.11 或以上版本。" \
-         "Install Python 3.11 or later with Tkinter support."
+export PYTHONDONTWRITEBYTECODE=1
+"${editor[@]}" --check 2>/dev/null ||
+    fail "无法启动 Python/Tk 运行环境。如使用源码版，请安装带 Tkinter 的 Python 3.11 或以上版本。" \
+         "The Python/Tk runtime could not start. For a source build, install Python 3.11 or later with Tkinter."
 [ -x "$binary" ] || fail "找不到 /Applications/fm.app 内的 Football Manager 27。" \
                         "Football Manager 27 could not be found inside /Applications/fm.app."
 
@@ -44,20 +53,7 @@ export FM27_SOCK="$runtime/editor.sock"
 core_log="$runtime/core.log"
 
 ping() {
-    "$python" - <<'PY'
-import os
-import socket
-
-try:
-    with socket.socket(socket.AF_UNIX) as connection:
-        connection.settimeout(0.4)
-        connection.connect(os.environ["FM27_SOCK"])
-        connection.sendall(b"PING\n")
-        reply = connection.recv(64)
-except OSError:
-    raise SystemExit(1)
-raise SystemExit(reply != b"OK pong\n")
-PY
+    "${editor[@]}" --ping
 }
 
 if ! ping; then
@@ -81,5 +77,4 @@ if ! ping; then
                  "The editor connection is unavailable. Make sure Football Manager 27 has started."
 fi
 
-export PYTHONDONTWRITEBYTECODE=1
-exec "$python" "$resources/src/editor.py"
+exec "${editor[@]}"

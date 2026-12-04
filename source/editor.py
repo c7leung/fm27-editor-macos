@@ -81,7 +81,11 @@ class App:
             return
         try:
             save_language(code)
-            os.execv(sys.executable, [sys.executable, *sys.argv])
+            if getattr(sys, "frozen", False):
+                os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+                os.execv(sys.executable, [sys.executable])
+            else:
+                os.execv(sys.executable, [sys.executable, *sys.argv])
         except OSError as error:
             self.language_choice.set(LANGUAGE)
             messagebox.showerror(tr("错误"), tr("无法切换语言: {error}", error=error), parent=self.root)
@@ -360,7 +364,7 @@ class App:
         def row(parent, label, key, val, hint="", is_money=True):
             label = tr(label)
             r = tk.Frame(parent, bg=PANEL2); r.pack(fill="x", pady=1)
-            tk.Label(r, text=label, bg=PANEL2, fg=DIM, width=22 if LANGUAGE == "en" else 10, anchor="w",
+            tk.Label(r, text=label, bg=PANEL2, fg=DIM, width=25 if LANGUAGE == "en" else 10, anchor="w",
                      font=(".AppleSystemUIFont", 11)).grid(row=0, column=0, sticky="w")
             if key is None:
                 tk.Label(r, text=str(val), bg=PANEL2, fg=TXT, anchor="w",
@@ -395,7 +399,9 @@ class App:
 
         b = sec("财务", "账户与预算")
         for k, lbl in [("balance","结余"), ("transfer_budget","转会预算"),
-                       ("total_wage_budget","总工资预算"), ("wage_budget","工资预算")]:
+                       ("total_wage_budget","总工资预算"),
+                       ("next_season_wage_budget","下季工资预算"),
+                       ("wage_budget","当前工资支出")]:
             if k in info:
                 row(b, lbl, k, info[k], fmt_money(info[k]))
         if "ticket_price" in info:
@@ -1084,7 +1090,11 @@ class TeamPickDialog:
         self.app._batch_transfer(self.rows, ptr, name)
 
 
-if __name__ == "__main__":
+def main():
     root = tk.Tk()
     App(root)
     root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

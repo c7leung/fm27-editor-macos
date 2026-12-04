@@ -2,9 +2,12 @@
 """Build a signed, local Apple-silicon FM27 Editor.app from the recovered source."""
 
 import argparse
+from importlib.metadata import distribution
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import sysconfig
 import tempfile
 import tomllib
 from uuid import UUID
@@ -30,10 +33,36 @@ def write_profiles(header):
     header.write_text("static const struct game_profile profiles[] = {\n" + "\n".join(rows) + "\n};\n")
 
 
+def bundle_runtime(stage, resources):
+    subprocess.run(
+        [sys.executable, "-m", "PyInstaller", "--onedir", "--noconfirm", "--noupx",
+         "--name", "editor-runtime", "--target-architecture", "arm64",
+         "--distpath", str(stage / "dist"), "--workpath", str(stage / "work"),
+         "--specpath", str(stage), "--add-data", f"{SOURCE / 'layout-macos.toml'}:.",
+         str(SOURCE / "standalone.py")],
+        check=True,
+    )
+    shutil.move(stage / "dist" / "editor-runtime", resources / "runtime")
+
+    licenses = resources / "Runtime Licenses"
+    licenses.mkdir()
+    shutil.copyfile(Path(sysconfig.get_path("stdlib")) / "LICENSE.txt", licenses / "Python.txt")
+    for name in ("Tcl", "Tk"):
+        framework = Path(sys.base_prefix) / "Frameworks" / f"{name}.framework"
+        shutil.copyfile(framework / "Resources" / "license.terms", licenses / f"{name}.txt")
+    pyinstaller = distribution("pyinstaller")
+    bootloader_license = next(
+        path for path in pyinstaller.files if path.name == "COPYING.txt" and "licenses" in path.parts
+    )
+    shutil.copyfile(pyinstaller.locate_file(bootloader_license), licenses / "PyInstaller.txt")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "FM27 Editor.app")
-    app = parser.parse_args().output.resolve()
+    parser.add_argument("--standalone", action="store_true", help="bundle Python and Tk with PyInstaller")
+    args = parser.parse_args()
+    app = args.output.resolve()
     if app.exists():
         parser.error(f"{app} already exists. Choose another --output.")
     if not app.parent.is_dir():
@@ -46,7 +75,7 @@ def main():
         resources = contents / "Resources"
         (resources / "src").mkdir(parents=True)
         (contents / "MacOS").mkdir()
-        for name in ("editor.py", "fmapi.py", "layout-macos.toml", "attributes.py", "localization.py"):
+        for name in ("editor.py", "fmapi.py", "layout-macos.toml", "attributes.py", "localization.py", "standalone.py"):
             shutil.copyfile(SOURCE / name, resources / "src" / name)
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
             shutil.copyfile(ROOT / name, resources / name)
@@ -54,6 +83,9 @@ def main():
         launcher = contents / "MacOS" / "launcher"
         shutil.copyfile(SOURCE / "launcher", launcher)
         launcher.chmod(0o755)
+
+        if args.standalone:
+            bundle_runtime(stage, resources)
 
         write_profiles(stage / "core_profiles.h")
         core = resources / "libfm27core.dylib"

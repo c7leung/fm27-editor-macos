@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """FM27 Editor API —— 所有语义都在这层，core 只提供原始内存访问"""
 import socket, tomllib, os, struct
+from uuid import UUID
 from localization import tr
 
 SOCK = os.environ.get("FM27_SOCK")
@@ -10,6 +11,11 @@ def _load_layout():
     with open(LAYOUT, "rb") as f:
         return tomllib.load(f)
 LAY = _load_layout()
+
+# Verified against the finance screen and full finance records in Steam 26797085.
+NEXT_SEASON_WAGE_BUILD = UUID("F53EAD40-BD51-307F-9BD8-BA24577BF2AF").bytes
+NEXT_SEASON_WAGE_FINANCE_VTABLE = 0x567A398
+NEXT_SEASON_WAGE_OFFSET = 0x834
 
 def send(cmd, timeout=120):
     if not SOCK:
@@ -354,6 +360,41 @@ def club_ptr(team_ptr):
     v = int.from_bytes(b, "little")
     return v if v > 0x10000000 else 0
 
+
+def _next_season_wage_budget_address(finance, profile):
+    if not profile or not profile["gp_base"]:
+        return None
+    base = profile["gp_base"]
+    vtable = peek(finance, 8)
+    if not vtable or int.from_bytes(vtable, "little") != base + NEXT_SEASON_WAGE_FINANCE_VTABLE:
+        return None
+
+    # Verify the library UUID through the existing bridge, including when the
+    # running game was launched with an earlier editor.
+    header = peek(base, 32)
+    if header is None or len(header) != 32:
+        return None
+    magic, _, _, _, count, size, _, _ = struct.unpack("<8I", header)
+    if magic != 0xFEEDFACF or not 0 < size <= 65536 or count > size // 8:
+        return None
+    commands = peek(base + 32, size)
+    if commands is None or len(commands) != size:
+        return None
+    cursor = 0
+    for _ in range(count):
+        if cursor + 8 > size:
+            return None
+        command, length = struct.unpack_from("<II", commands, cursor)
+        if length < 8 or cursor + length > size:
+            return None
+        if command == 0x1B:  # LC_UUID
+            if length == 24 and commands[cursor + 8:cursor + 24] == NEXT_SEASON_WAGE_BUILD:
+                return finance + NEXT_SEASON_WAGE_OFFSET
+            return None
+        cursor += length
+    return None
+
+
 def club_block(team_ptr):
     """返回俱乐部完整信息：财务 + 设施 + 基本信息"""
     club = club_ptr(team_ptr)
@@ -381,6 +422,11 @@ def club_block(team_ptr):
             value = peek(fin + profile["corporate_offset"], 1)
             if value:
                 out["corporate"] = value[0]
+            address = _next_season_wage_budget_address(fin, profile)
+            if address is not None and (value := peek(address, 4)) is not None:
+                budget = int.from_bytes(value, "little", signed=True)
+                if check_range("next_season_wage_budget", budget)[0]:
+                    out["next_season_wage_budget"] = budget
     # 设施
     ib = peek(club + LAY["club"]["info"], 8)
     info = int.from_bytes(ib, "little") if ib else 0
@@ -429,11 +475,24 @@ def set_club_field(team_ptr, key, value):
     club = club_ptr(team_ptr)
     if not club: return False
     if key in ("balance", "transfer_budget", "total_wage_budget", "wage_budget",
-               "ticket_price", "corporate"):
+               "next_season_wage_budget", "ticket_price", "corporate"):
         b = peek(club + LAY["club"]["finance"], 8)
         if not b: return False
         fin = int.from_bytes(b, "little")
         if fin < 0x10000000: return False
+        if key == "next_season_wage_budget":
+            if type(value) is not int or not check_range(key, value)[0]:
+                return False
+            address = _next_season_wage_budget_address(fin, arrays())
+            if address is None:
+                return False
+            previous = peek(address, 4)
+            if previous is None or not check_range(key, int.from_bytes(previous, "little", signed=True))[0]:
+                return False
+            expected = value.to_bytes(4, "little", signed=True)
+            if previous == expected:
+                return True
+            return poke(address, 4, value).startswith("OK") and peek(address, 4) == expected
         if key == "corporate":
             profile = arrays()
             if not profile:
@@ -474,6 +533,7 @@ FIELD_RANGES = {
     "balance":          (-2_000_000_000, 2_000_000_000),
     "transfer_budget":  (0, 2_000_000_000),
     "total_wage_budget":(0, 2_000_000_000),
+    "next_season_wage_budget": (0, 2_000_000_000),
     "wage_budget":      (0, 2_000_000_000),
 }
 

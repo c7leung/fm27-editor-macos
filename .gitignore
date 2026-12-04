@@ -6,6 +6,7 @@ __pycache__/
 *.app/
 *.dylib
 *.zip
+!FM27-Editor-*.zip
 original/
 rollback/
 HANDOFF.md

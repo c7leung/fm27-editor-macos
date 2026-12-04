@@ -11,3 +11,9 @@
 | `source/profiles/steam-26797085-macos-arm64.toml` | [Steam 26797085 配置，提交 705a0f0](https://github.com/tozmoz/FMLibreEditor/blob/705a0f0c74265140f0ced0f476813e0bf7d5b1a6/profiles/fm27/steam-26797085-macos-arm64.toml) |
 
 构建脚本从上游配置生成用于本项目 C 组件的版本表。完整许可证和上游声明见以下链接。[LICENSE](LICENSE) · [FMLibreEditor 许可声明](https://github.com/tozmoz/FMLibreEditor#license)
+
+## 自包含发布包 / Standalone release
+
+自包含发布包包含 Python、Tcl/Tk 和 PyInstaller 启动程序。各组件的许可随 App 放在 `Contents/Resources/Runtime Licenses`。
+
+The standalone bundle includes Python, Tcl/Tk, and the PyInstaller bootloader. Their license texts are included in `Contents/Resources/Runtime Licenses`.
