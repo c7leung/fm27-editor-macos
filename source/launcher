@@ -4,8 +4,6 @@ set -eu
 resources="$(cd "$(dirname "$0")/../Resources" && pwd)"
 bundled="$resources/runtime/editor-runtime"
 python=/Library/Frameworks/Python.framework/Versions/3.14/bin/python3
-game=/Applications/fm.app/Contents/Game/fm.app
-binary="$game/Contents/MacOS/Football Manager 27"
 language_file="$HOME/Library/Application Support/FM27 Editor/language"
 language=zh
 if [ -r "$language_file" ]; then
@@ -39,9 +37,6 @@ export PYTHONDONTWRITEBYTECODE=1
 "${editor[@]}" --check 2>/dev/null ||
     fail "无法启动 Python/Tk 运行环境。如使用源码版，请安装带 Tkinter 的 Python 3.11 或以上版本。" \
          "The Python/Tk runtime could not start. For a source build, install Python 3.11 or later with Tkinter."
-[ -x "$binary" ] || fail "找不到 /Applications/fm.app 内的 Football Manager 27。" \
-                        "Football Manager 27 could not be found inside /Applications/fm.app."
-
 umask 077
 runtime="$(/usr/bin/getconf DARWIN_USER_TEMP_DIR)"
 runtime="$(cd "$runtime" && pwd -P)/fm27-editor"
@@ -61,6 +56,7 @@ if ! ping; then
         fail "Football Manager 27 已经运行。请在游戏内正常退出，再从 FM27 Editor 启动。" \
              "Football Manager 27 is already running. Quit it from within the game, then open FM27 Editor."
     fi
+    game="$("${editor[@]}" --locate-game)" || exit 1
     [ ! -S "$FM27_SOCK" ] || rm -f "$FM27_SOCK"
     /usr/bin/open -a "$game" \
         --env "DYLD_INSERT_LIBRARIES=$resources/libfm27core.dylib" \

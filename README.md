@@ -10,8 +10,8 @@ A lightweight real-time editor for Steam Football Manager 27 on Apple silicon Ma
 
 - **下载 / Download** · [FM27-Editor-1.1-macOS-arm64.zip](FM27-Editor-1.1-macOS-arm64.zip)
 - **许可 / License** · 开源，采用 [GPL-3.0-or-later](LICENSE)
-- **兼容 / Compatibility** · Apple 芯片 Mac；仅 Steam 桌面版 FM27，并且安装在 `/Applications/fm.app`。目前内置 **27.0.1**（Steam 构建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 配置。1.1 已在 27.1.1 的单人存档上验收。
-- **不支持 / Not supported** · Intel Mac、Epic 版、Football Manager Touch、Windows，以及未安装在 `/Applications/fm.app` 的路径。只建议用于单人存档。
+- **兼容 / Compatibility** · Apple 芯片 Mac；仅 Steam 桌面版 FM27。支持 Steam 默认库、自定义库和手动选择安装位置。目前内置 **27.0.1**（Steam 构建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 配置。1.1 已在 27.1.1 的单人存档上验收。
+- **不支持 / Not supported** · Intel Mac、Epic 版、Football Manager Touch、Windows。只建议用于单人存档。
 - **签名 / Signing** · 发布包是本机构建的临时签名，尚未经过 Apple 公证。解压后首次打开时，系统可能提示无法验证开发者。
 - **SIP** · 使用本编辑器不需要关闭 SIP。 / You do not need to turn off SIP.
 
@@ -38,7 +38,7 @@ FM27 Editor 面向想快速修改球员 CA／PA、伤病、体能与士气、合
 ### 运行要求
 
 - Apple 芯片 Mac
-- Steam 版 FM27，并且安装在 `/Applications/fm.app`
+- Steam 版 FM27。编辑器会查找 Steam 游戏库中的安装位置，也兼容 `/Applications/fm.app`。
 - 目前内置 **27.0.1**（Steam 构建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 配置。1.1 已在 27.1.1 的单人存档上验收。游戏更新后若构建号变化，编辑器可能提示当前构建未受支持。
 - 使用预编译包时，不必安装 Python，也不必自行构建。
 
@@ -47,7 +47,7 @@ FM27 Editor 面向想快速修改球员 CA／PA、伤病、体能与士气、合
 1. 下载 [`FM27-Editor-1.1-macOS-arm64.zip`](FM27-Editor-1.1-macOS-arm64.zip)，解压后得到 `FM27 Editor.app`。这个包已自带 Python 和 Tk。
 2. 先为单人存档留一份备份。
 3. 如果 FM27 已经在运行，请在游戏内正常退出。
-4. 打开 `FM27 Editor.app`，由编辑器启动游戏。
+4. 打开 `FM27 Editor.app`，由编辑器启动游戏。如果无法自动找到 FM27，会提示选择 Steam 安装的应用程序，通常是游戏文件夹里的 `fm.app`，并记住这次选择。
 5. 在游戏中读档，等待编辑器载入球队列表后再修改。
 6. 改完后务必在 FM27 里保存存档，否则修改不会保留。
 
@@ -84,7 +84,7 @@ python3 build.py --standalone
 不需要。使用本编辑器不必关闭或调整 SIP。
 
 **不支持什么？**  
-不支持 Intel Mac、Epic 版、Football Manager Touch、Windows，以及未安装在 `/Applications/fm.app` 的路径。也不做国家、赛事、复杂转会条款等深度编辑。只建议用于单人存档。
+不支持 Intel Mac、Epic 版、Football Manager Touch 和 Windows。也不做国家、赛事、复杂转会条款等深度编辑。只建议用于单人存档。
 
 **怎么备份存档？**  
 使用前先为单人存档留一份备份。修改先写入正在运行的游戏，必须在 FM27 里保存存档后才会保留。
@@ -116,7 +116,7 @@ Changes are written into the running game first, and only become permanent after
 ### Requirements
 
 - Apple silicon Mac
-- Steam FM27, installed at `/Applications/fm.app`
+- Steam FM27. The editor checks Steam library folders and still supports `/Applications/fm.app`.
 - Currently ships arm64 profiles for **27.0.1** (Steam build `26385295`) and **27.1.1** (`26797085`). Version 1.1 was acceptance-tested on a 27.1.1 single-player save. After a game update, if the build number changes, the editor may report that the current build is not supported.
 - The prebuilt zip can be used as is. You do not need to install Python or build the app yourself.
 
@@ -125,7 +125,7 @@ Changes are written into the running game first, and only become permanent after
 1. Download [`FM27-Editor-1.1-macOS-arm64.zip`](FM27-Editor-1.1-macOS-arm64.zip) and unzip it to get `FM27 Editor.app`. The package already includes Python and Tk.
 2. Back up your single-player save first.
 3. If FM27 is already running, quit it normally from inside the game.
-4. Open `FM27 Editor.app`, and let the editor launch the game.
+4. Open `FM27 Editor.app` and let it launch the game. If the editor cannot find FM27 automatically, you will be asked to select the Steam-installed app, usually `fm.app` in the game folder. The editor remembers your selection.
 5. Load a save in the game, wait until the editor has loaded the team list, then make your changes.
 6. After editing, save the game inside FM27, or the changes will not be kept.
 
@@ -162,7 +162,7 @@ The app is built locally with an ad-hoc signature and is not notarized by Apple,
 No. You do not need to turn off or adjust SIP to use this editor.
 
 **What is not supported?**  
-Intel Macs, the Epic version, Football Manager Touch, Windows, and game installs that are not at `/Applications/fm.app` are not supported. The editor also does not offer deep editing of nations, competitions, or complex transfer clauses. Use this only with single-player saves.
+Intel Macs, the Epic version, Football Manager Touch, and Windows are not supported. The editor also does not offer deep editing of nations, competitions, or complex transfer clauses. Use this only with single-player saves.
 
 **How do I back up my save?**  
 Back up your single-player save before you start. Changes are written into the running game first, and only become permanent after you save inside FM27.

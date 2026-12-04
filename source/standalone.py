@@ -6,6 +6,13 @@ import sys
 
 
 def main():
+    if sys.argv[1:] == ["--locate-game"]:
+        from game_locator import locate_game
+
+        if game := locate_game():
+            print(game)
+            return 0
+        return 1
     if sys.argv[1:] == ["--check"]:
         import tkinter
         import tomllib

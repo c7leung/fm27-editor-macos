@@ -27,6 +27,10 @@ def tr(message, **values):
 
 
 ENGLISH = {
+    "请选择 Steam 安装的 Football Manager 27 应用程序。":
+        "Select the Football Manager 27 application installed by Steam.",
+    "没有找到可用的 Football Manager 27。请选择 Steam 游戏文件夹中的 fm.app。":
+        "Football Manager 27 was not found. Select fm.app from the Steam game's installation folder.",
     # Main window and player list
     "编辑器": "Editor",
     "初始化…": "Starting…",
