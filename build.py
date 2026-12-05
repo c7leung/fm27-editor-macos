@@ -76,7 +76,7 @@ def main():
         (resources / "src").mkdir(parents=True)
         (contents / "MacOS").mkdir()
         for name in ("editor.py", "fmapi.py", "layout-macos.toml", "attributes.py",
-                     "localization.py", "standalone.py", "game_locator.py"):
+                     "localization.py", "standalone.py", "game_locator.py", "depth_view.py", "squad_depth.py"):
             shutil.copyfile(SOURCE / name, resources / "src" / name)
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
             shutil.copyfile(ROOT / name, resources / name)

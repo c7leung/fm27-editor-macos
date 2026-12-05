@@ -17,6 +17,22 @@ NEXT_SEASON_WAGE_BUILD = UUID("F53EAD40-BD51-307F-9BD8-BA24577BF2AF").bytes
 NEXT_SEASON_WAGE_FINANCE_VTABLE = 0x567A398
 NEXT_SEASON_WAGE_OFFSET = 0x834
 
+# macOS Steam profiles: GAME_UI and TRAINING_MANAGER static pointer offsets.
+SAVE_LAYOUTS = {
+    UUID("2A2D0ED6-324E-3D0D-A27D-10AEDBD0E270").bytes: (0x5740B60, 0x5741740),
+    NEXT_SEASON_WAGE_BUILD: (0x5784B60, 0x5785758),
+}
+
+# The role record starts eight bytes later on Apple silicon than on Steam Windows.
+# Structure observations: FMLibreEditor, docs/recon/fm27-tactics-and-value.md.
+TACTIC_BUILD = UUID("F53EAD40-BD51-307F-9BD8-BA24577BF2AF").bytes
+# The pairing at 0x7B4 was checked against Cheltenham's two phases on this build.
+TACTIC_PAIRING = 0x7B4
+TACTIC_RECORD_SIZE = TACTIC_PAIRING + 11
+TACTIC_POSITIONS = dict(zip((0, *range(2, 15)),
+    ("GK", "DR", "DL", "DC", "WBR", "WBL", "DM", "MR", "ML", "MC", "AMR", "AML", "AMC", "ST")))
+POSITION_KEYS = ("GK", "SW", "DL", "DC", "DR", "DM", "ML", "MC", "MR", "AML", "AMC", "AMR", "ST", "WBL", "WBR")
+
 def send(cmd, timeout=120):
     if not SOCK:
         raise ConnectionError(tr("请从 FM27 Editor.app 启动编辑器"))
@@ -272,13 +288,14 @@ def team_cache_save(data):
     except Exception:
         pass
 
-def build_team_list(force=False):
+def build_team_list(force=False, *, save_key=None):
     """返回 [(team_ptr, name, count, is_women, reputation)]，带缓存（按 gp_base 校验）"""
     a = arrays()
     base = a["gp_base"] if a else 0
     if not force:
         c = team_cache_load()
-        if isinstance(c, dict) and c.get("base") == base and c.get("teams"):
+        if (isinstance(c, dict) and c.get("base") == base and c.get("teams")
+                and (save_key is None or c.get("save_key") == list(save_key))):
             return [tuple(x) for x in c["teams"]]
     rows, _ = list_players(0)
     seen = {}
@@ -296,7 +313,7 @@ def build_team_list(force=False):
         rep = int.from_bytes(b, "little") if b else 0
         out.append((tp, nm, cnt, wom, rep))
     out.sort(key=lambda x: -x[2])
-    team_cache_save({"base": base, "teams": out})
+    team_cache_save({"base": base, "save_key": save_key, "teams": out})
     return out
 
 # ---- 扩展：年龄 / 国籍 / 合同 ----
@@ -361,16 +378,7 @@ def club_ptr(team_ptr):
     return v if v > 0x10000000 else 0
 
 
-def _next_season_wage_budget_address(finance, profile):
-    if not profile or not profile["gp_base"]:
-        return None
-    base = profile["gp_base"]
-    vtable = peek(finance, 8)
-    if not vtable or int.from_bytes(vtable, "little") != base + NEXT_SEASON_WAGE_FINANCE_VTABLE:
-        return None
-
-    # Verify the library UUID through the existing bridge, including when the
-    # running game was launched with an earlier editor.
+def _game_plugin_uuid(base):
     header = peek(base, 32)
     if header is None or len(header) != 32:
         return None
@@ -388,11 +396,165 @@ def _next_season_wage_budget_address(finance, profile):
         if length < 8 or cursor + length > size:
             return None
         if command == 0x1B:  # LC_UUID
-            if length == 24 and commands[cursor + 8:cursor + 24] == NEXT_SEASON_WAGE_BUILD:
-                return finance + NEXT_SEASON_WAGE_OFFSET
-            return None
+            return commands[cursor + 8:cursor + 24] if length == 24 else None
         cursor += length
     return None
+
+
+def _next_season_wage_budget_address(finance, profile):
+    if not profile or not (base := profile["gp_base"]):
+        return None
+    vtable = peek(finance, 8)
+    if (vtable and int.from_bytes(vtable, "little") == base + NEXT_SEASON_WAGE_FINANCE_VTABLE
+            and _game_plugin_uuid(base) == NEXT_SEASON_WAGE_BUILD):
+        return finance + NEXT_SEASON_WAGE_OFFSET
+    return None
+
+
+def save_identity(profile):
+    base = profile["gp_base"]
+    layout = SAVE_LAYOUTS.get(_game_plugin_uuid(base)) if base else None
+    if layout:
+        ui = int.from_bytes(peek(base + layout[0], 8) or b"", "little")
+        if _valid_ptr(ui):
+            loads = peek(ui + LAY["game"]["loads"], 4)
+            if loads is not None:
+                return (base, ui, int.from_bytes(loads, "little"))
+    return (base, profile["players"][0], profile["clubs"][0])
+
+
+def managed_club_teams(profile):
+    """Find the senior teams stored for the human managers in this save."""
+    base = profile["gp_base"]
+    layout = SAVE_LAYOUTS.get(_game_plugin_uuid(base)) if base else None
+    if not layout:
+        return []
+    fields = LAY["familiarity"]
+    manager = int.from_bytes(peek(base + layout[1], 8) or b"", "little")
+    bounds = peek(manager + fields["managers"], 16) if _valid_ptr(manager) else None
+    if not bounds:
+        return []
+    begin, end = struct.unpack("<QQ", bounds)
+    if not _valid_ptr(begin) or not 0 < end - begin <= 1024 or (end - begin) % 8:
+        return []
+    entries = peek(begin, end - begin)
+    if not entries:
+        return []
+
+    teams = {}
+    for (entry,) in struct.iter_unpack("<Q", entries):
+        if not _valid_ptr(entry):
+            continue
+        club = int.from_bytes(peek(entry + fields["club"], 8) or b"", "little")
+        if not _valid_ptr(club):
+            continue
+        teams_begin = int.from_bytes(peek(club + LAY["club"]["teams"], 8) or b"", "little")
+        if not _valid_ptr(teams_begin):
+            continue
+        team = int.from_bytes(peek(teams_begin, 8) or b"", "little")
+        if _valid_ptr(team) and club_ptr(team) == club:
+            teams[team] = None
+    return list(teams)
+
+
+def _read_uint(address, size):
+    return int.from_bytes(peek(address, size) or b"", "little")
+
+
+def _pointer_vector(address, limit):
+    bounds = peek(address, 16)
+    if not bounds or len(bounds) != 16:
+        return ()
+    start, end = struct.unpack("<QQ", bounds)
+    size = end - start
+    if not _valid_ptr(start) or not 0 < size <= 8 * limit or size % 8:
+        return ()
+    data = peek(start, size)
+    return tuple(value for (value,) in struct.iter_unpack("<Q", data)) if data and len(data) == size else ()
+
+
+def _team_tactic_entry(manager, team_id, fields):
+    node = _read_uint(manager + fields["teams"], 8)
+    for _ in range(64):
+        if not _valid_ptr(node):
+            return 0
+        data = peek(node, fields["key"] + 4)
+        if not data or len(data) != fields["key"] + 4:
+            return 0
+        key = struct.unpack_from("<i", data, fields["key"])[0]
+        if key == team_id:
+            return node + fields["value"]
+        node = struct.unpack_from("<Q", data, 0 if team_id < key else 8)[0]
+    return 0
+
+
+def _decode_tactic_shape(raw):
+    def position(offset):
+        mask = struct.unpack_from("<I", raw, offset)[0]
+        side = (mask >> 20) & 3
+        middle = mask & ~(3 << 20)
+        if middle.bit_count() != 1 or side == 3:
+            return None
+        label = TACTIC_POSITIONS.get(middle.bit_length() - 1)
+        return (label, ("", "L", "R")[side]) if label else None
+
+    if not raw or len(raw) < TACTIC_RECORD_SIZE:
+        return None
+    with_ball = [position(0x120 + 0x48 * i) for i in range(11)]
+    without_ball = [position(0x440 + 0x48 * i) for i in range(11)]
+    if any(None in phase or len(set(phase)) != 11 or phase.count(("GK", "")) != 1
+           for phase in (with_ball, without_ball)):
+        return None
+    order = raw[TACTIC_PAIRING:TACTIC_RECORD_SIZE]
+    keeper = with_ball.index(("GK", ""))
+    if sorted(order) != list(range(11)) or without_ball[order[keeper]] != ("GK", ""):
+        return None
+    return tuple(zip(with_ball, (without_ball[i] for i in order)))
+
+
+def current_tactic(profile, team_ptr):
+    """Read the managed team's active tactic and its stored phase pairing."""
+    base = profile["gp_base"]
+    if not base or _game_plugin_uuid(base) != TACTIC_BUILD:
+        raise RuntimeError(tr("当前游戏构建不支持读取双阶段战术"))
+    fields = LAY["tactics"]
+    manager_root = _read_uint(base + 0x5788320, 8)
+    if not _valid_ptr(manager_root):
+        return None
+    team_id = peek(team_ptr + fields["team_id"], 4)
+    if not team_id or len(team_id) != 4:
+        return None
+    team_id = struct.unpack("<i", team_id)[0]
+    for manager in _pointer_vector(manager_root + fields["managers"], 64):
+        if not _valid_ptr(manager) or not (entry := _team_tactic_entry(manager, team_id, fields)):
+            continue
+        blocks = _pointer_vector(entry + 0x1008, 8)
+        index = peek(entry + 0x1020, 1)
+        if not index or index[0] >= len(blocks) or not _valid_ptr(blocks[index[0]]):
+            continue
+        shape = _decode_tactic_shape(peek(blocks[index[0]], TACTIC_RECORD_SIZE))
+        if shape is not None and peek(entry + 0x1020, 1) == index:
+            return index[0] + 1, shape
+    return None
+
+
+def scouting_players(women, slot, minimum):
+    positions = [POSITION_KEYS.index(place) for place, _ in slot]
+    reply = send(f"SCOUT {int(women)} {positions[0]} {positions[1]} {minimum}", timeout=180)
+    if not reply.startswith("OK\n") or not reply.endswith(".\n"):
+        raise RuntimeError(tr("球探扫描失败，请通过新版编辑器重新启动游戏"))
+    attrs = LAY["player"]["attributes"]
+    offset = LAY["player"]["positions"]
+    for line in reply.splitlines()[1:-1]:
+        ptr, team, club, uid, ca, value, asking, free, skills = line.split("|")
+        data = bytes.fromhex(skills)
+        if len(data) != 69:
+            continue
+        yield {"ptr": int(ptr, 16), "team": int(team, 16), "owner_club": int(club, 16),
+               "uid": int(uid), "ca": int(ca), "value": int(value), "asking_price": int(asking),
+               "free": free == "1", "positions": list(data[:15]),
+               "attributes": {key: max(1, (data[at - offset] + 2) // 5)
+                              for key, at in attrs.items() if data[at - offset] <= 100}}
 
 
 def club_block(team_ptr):
@@ -693,12 +855,52 @@ def clear_injuries(player_ptr):
     return poke(ip + INJ_END, 8, begin).startswith("OK")
 
 # ---- 搬人 ----
-def transfer_player(player_ptr, new_team_ptr):
-    """同步改 player.team / contract.team / contract.senior_team"""
-    ok = poke(player_ptr + LAY["player"]["team"], 8, new_team_ptr).startswith("OK")
-    cp = contract_ptr(player_ptr)
-    if cp:
-        C = LAY["contract"]
-        ok = poke(cp + C["team"], 8, new_team_ptr).startswith("OK") and ok
-        ok = poke(cp + C["senior_team"], 8, new_team_ptr).startswith("OK") and ok
-    return ok
+def transfer_player(player_ptr, new_team_ptr, *, expected_uid):
+    """Move one verified player and their contract to the selected team."""
+    if get_field(player_ptr, "player", "uid", 4) != expected_uid or not club_ptr(new_team_ptr):
+        return False
+    player = LAY["player"]
+    current_team = get_field(player_ptr, "player", "team", 8)
+    contract = get_field(player_ptr, "player", "contract", 8)
+    if current_team is None or contract is None:
+        return False
+    if current_team == new_team_ptr:
+        return True
+
+    previous = {player_ptr + player["team"]: current_team}
+    if contract:
+        if not _valid_ptr(contract):
+            return False
+        employer = get_field(contract, "contract", "team", 8)
+        senior_team = get_field(contract, "contract", "senior_team", 8)
+        current_club = club_ptr(current_team) if current_team else 0
+        # Moving a loanee would otherwise overwrite their parent club.
+        if not current_club or not employer or senior_team is None or club_ptr(employer) != current_club:
+            return False
+        previous[contract + LAY["contract"]["team"]] = employer
+        previous[contract + LAY["contract"]["senior_team"]] = senior_team
+
+    attempted = []
+    try:
+        for address, value in previous.items():
+            if value == new_team_ptr:
+                continue
+            attempted.append(address)
+            if not poke(address, 8, new_team_ptr).startswith("OK"):
+                break
+        else:
+            destination = new_team_ptr.to_bytes(8, "little")
+            if all(peek(address, 8) == destination for address in previous):
+                return True
+    except OSError:
+        pass
+
+    # Roll back only fields still holding the destination we tried to write.
+    destination = new_team_ptr.to_bytes(8, "little")
+    for address in reversed(attempted):
+        try:
+            if peek(address, 8) == destination:
+                poke(address, 8, previous[address])
+        except OSError:
+            pass
+    return False

@@ -7,6 +7,7 @@ from tkinter import ttk, messagebox
 import threading, traceback
 from attributes import GROUPS, GROUP_NAMES_EN, LABELS_EN
 import fmapi
+from depth_view import DepthView
 from localization import LANGUAGE, save_language, tr
 
 # ---- 主题 ----
@@ -50,11 +51,14 @@ class App:
         self.sel = None
         self.team = 0
         self._opts = []
+        self._vis = []
+        self._managed_teams = []
+        self._save_identity = None
         self.sort_col = None
         self.sort_desc = True
         self.list_request = 0
         self.loading_player = None
-        root.title("FM27 Editor 1.1")
+        root.title("FM27 Editor 1.2")
         root.geometry("1280x840")
         root.minsize(1160, 620)
         root.configure(bg=BG)
@@ -73,6 +77,9 @@ class App:
             menu.add_radiobutton(label=label, variable=self.language_choice, value=code,
                                  command=self._change_language)
         menubar.add_cascade(label="Language / 语言", menu=menu)
+        players = tk.Menu(menubar, tearoff=False)
+        players.add_command(label=tr("转会可见球员（批量）…"), command=self.do_transfer_visible)
+        menubar.add_cascade(label=tr("球员"), menu=players)
         self.root.config(menu=menubar)
 
     def _change_language(self):
@@ -133,6 +140,7 @@ class App:
 
         self._button(top, text=tr("刷新"), command=lambda: self.reload(self.team),
                    width=None if LANGUAGE == "en" else 7).pack(side="right", padx=(6, 16), pady=12)
+        self._button(top, text=tr("阵容深度"), command=self.open_depth).pack(side="right", padx=4, pady=12)
 
         self.search = tk.Entry(top, width=13 if LANGUAGE == "en" else 17, bg=PANEL2, fg=TXT, insertbackground=TXT,
                                relief="flat", highlightthickness=1,
@@ -240,8 +248,7 @@ class App:
                  font=(".AppleSystemUIFont", 11)).pack(side="left", padx=(16, 8))
         for text, command in ((tr("CA 提升至 PA"), self.do_maxca),
                               (tr("恢复体能与士气"), self.do_heal),
-                              (tr("清除不满"), self.do_clear),
-                              (tr("转会到…"), self.do_transfer)):
+                              (tr("清除不满"), self.do_clear)):
             self._button(bot, text=text, command=command).pack(side="left", padx=4, pady=10)
         self.status = tk.Label(bot, text="", bg=PANEL, fg=DIM, font=(".AppleSystemUIFont", 11))
         self.status.pack(side="right", padx=14)
@@ -249,37 +256,59 @@ class App:
     # ---------------- 启动 ----------------
     def boot(self):
         try:
-            a = fmapi.arrays()
-            if not a or a["players"][2] == 0:
+            profile = fmapi.arrays()
+            if not profile or not profile["players"][2]:
                 self.set_lbl(tr("请在游戏里读档"))
-                self.root.after(2000, self.connect)
+                if self._save_identity is not None:
+                    self.root.after(0, self._clear_save)
                 return
+
+            identity = fmapi.save_identity(profile)
+            if identity == self._save_identity:
+                return
+
             self.set_lbl(tr("已连接 · 载入球队列表…"))
-            teams = fmapi.build_team_list()
-            self._opts = teams
-            best = None
-            mus = [t for t in teams if "Manchester United" in t[1] and not t[3]]
-            if mus:
-                best = max(mus, key=lambda x: x[4])
-            elif teams:
-                best = teams[0]
-            def apply():
-                vals = [tr("{name}  ({count}人)", name=nm, count=c) for _, nm, c, w, _ in teams if not w]
-                self.combo["values"] = vals
-                if best:
-                    self.team = best[0]
-                    idx = 0
-                    k = 0
-                    for tp, nm, c, w, r in teams:
-                        if w: continue
-                        if tp == best[0]: idx = k; break
-                        k += 1
-                    self.combo.current(idx)
-                self.set_lbl(tr("已连接 · {count} 队", count=len(vals)))
-                self.reload(self.team)
-            self.root.after(0, apply)
-        except Exception as e:
-            self.set_lbl(tr("连接失败: {error}", error=e))
+            managed = fmapi.managed_club_teams(profile)
+            teams = fmapi.build_team_list(save_key=identity)
+            known = {row[0] for row in teams}
+            for ptr in managed:
+                if ptr not in known and (name := fmapi.club_name(ptr)):
+                    rows, _ = fmapi.list_players(ptr)
+                    teams.append((ptr, name, len(rows or ()), fmapi.is_women_team(ptr), 0))
+
+            latest = fmapi.arrays()
+            if latest and latest["players"][2] and fmapi.save_identity(latest) == identity:
+                self.root.after(0, self._open_save, identity, teams, managed)
+        except Exception as error:
+            self.set_lbl(tr("连接失败: {error}", error=error))
+        finally:
+            self.root.after(3000, self.connect)
+
+    def _clear_save(self):
+        self._save_identity = None
+        self._opts = []
+        self._vis = []
+        self._managed_teams = []
+        self.team = 0
+        self.teamvar.set("")
+        self.combo["values"] = ()
+        self.list_request += 1
+        self.rows = []
+        self.sel = None
+        self.loading_player = None
+        self.tree.delete(*self.tree.get_children())
+        self.clear_detail()
+        self.status.config(text="")
+
+    def _open_save(self, identity, teams, managed):
+        self._clear_save()
+        self._save_identity = identity
+        self._opts = teams
+        self._managed_teams = managed
+        known = {row[0] for row in teams}
+        team_ptr = next((ptr for ptr in managed if ptr in known), 0)
+        self.show_player(team_ptr, None)
+        self.set_lbl(tr("已连接 · {count} 队", count=len(self._vis)))
 
     def connect(self):
         threading.Thread(target=self.boot, daemon=True).start()
@@ -292,7 +321,7 @@ class App:
     def filter_teams(self, ev=None):
         kw = self.tsrch.get().strip().lower()
         if kw == getattr(self, "_tph", "").lower(): kw = ""
-        vis = [t for t in self._opts if not t[3]]
+        vis = [t for t in self._opts if not t[3] or t[0] in self._managed_teams]
         if kw:
             vis = [t for t in vis if kw in t[1].lower()]
         self._vis = vis
@@ -310,7 +339,7 @@ class App:
         self.search.delete(0, "end")
         self.search.insert(0, self._ph)
         self.search.config(fg=DIM)
-        self._vis = [t for t in self._opts if not t[3] or t[0] == team_ptr]
+        self._vis = [t for t in self._opts if not t[3] or t[0] == team_ptr or t[0] in self._managed_teams]
         self.combo["values"] = [tr("{name}  ({count}人)", name=name, count=count)
                                 for _, name, count, _, _ in self._vis]
         index = next((i for i, row in enumerate(self._vis) if row[0] == team_ptr), None)
@@ -319,6 +348,18 @@ class App:
         else:
             self.combo.current(index)
         self.reload(team_ptr, player_ptr)
+
+    def open_depth(self):
+        if not self._save_identity or not self._managed_teams:
+            messagebox.showinfo(tr("阵容深度"), tr("请先载入有执教球队的存档"))
+            return
+        team = self.team if self.team in self._managed_teams else self._managed_teams[0]
+        if getattr(self, "depth_view", None) is not None and self.depth_view.winfo_exists():
+            if self.depth_view.team == team and self.depth_view.identity == self._save_identity:
+                self.depth_view.lift()
+                return
+            self.depth_view.destroy()
+        self.depth_view = DepthView(self, team)
 
     def open_club(self, team_ptr=None):
         """俱乐部财务/设施编辑窗口"""
@@ -506,12 +547,8 @@ class App:
 
     def on_team(self, ev=None):
         i = self.combo.current()
-        vis = getattr(self, "_vis", None)
-        if not vis:
-            vis = [t for t in self._opts if not t[3]]
-            self._vis = vis
-        if 0 <= i < len(vis):
-            self.team = vis[i][0]
+        if 0 <= i < len(self._vis):
+            self.team = self._vis[i][0]
             self.reload(self.team)
 
     # ---------------- 列表 ----------------
@@ -717,9 +754,12 @@ class App:
                  height=d.get("height", "?"), uid=d["uid"])
         tk.Label(h, text=sub, bg=PANEL, fg=DIM, anchor="w",
                  font=(".AppleSystemUIFont", 11)).pack(fill="x")
-        self._button(h, text=tr("详细属性"), command=lambda: self.open_attributes(d)).pack(
-            anchor="w", pady=(8, 0)
-        )
+        actions = tk.Frame(h, bg=PANEL)
+        actions.pack(anchor="w", pady=(8, 0))
+        self._button(actions, text=tr("详细属性"),
+                     command=lambda: self.open_attributes(d)).pack(side="left")
+        self._button(actions, text=tr("转会此球员…"),
+                     command=lambda: self.do_transfer(d["ptr"])).pack(side="left", padx=(8, 0))
 
         # 能力
         c = self.card(tr("能力"))
@@ -920,20 +960,31 @@ class App:
         self.set_status(f"{'✅' if ok else '❌'} {tr('清除伤病')}")
         if ok: self.on_select()
 
-    # ---- 批量：转会到指定球队 ----
-    def do_transfer(self):
-        rows = list(self.rows)
+    def do_transfer(self, ptr):
+        selection = self.tree.selection()
+        if selection != (str(ptr),):
+            messagebox.showinfo(tr("提示"), tr("请先选择一名球员"))
+            return
+        row = next((row for row in self.rows if row["ptr"] == ptr), None)
+        if row is None:
+            messagebox.showinfo(tr("提示"), tr("请先选择一名球员"))
+            return
+        TeamPickDialog(self.root, self, [row])
+
+    def do_transfer_visible(self):
+        visible = set(self.tree.get_children())
+        rows = [row for row in self.rows if str(row["ptr"]) in visible]
         if not rows:
             messagebox.showinfo(tr("提示"), tr("当前列表为空")); return
-        TeamPickDialog(self.root, self, rows)
+        TeamPickDialog(self.root, self, rows, bulk=True)
 
-    def _batch_transfer(self, rows, team_ptr, team_name, also_contract=True):
+    def _batch_transfer(self, rows, team_ptr, team_name):
         self.set_status(tr("转会到 {name} 执行中…", name=team_name))
         def job():
             ok = 0; fail = 0
             for r in rows:
                 try:
-                    if fmapi.transfer_player(r["ptr"], team_ptr): ok += 1
+                    if fmapi.transfer_player(r["ptr"], team_ptr, expected_uid=r["uid"]): ok += 1
                     else: fail += 1
                 except Exception:
                     fail += 1
@@ -978,15 +1029,20 @@ def _wheel_sync(entry, delta):
 
 
 class TeamPickDialog:
-    """选目标球队（按字母分组 + 搜索），用于批量转会"""
+    """Select a destination for the players listed in the transfer request."""
 
-    def __init__(self, parent, app, rows):
+    def __init__(self, parent, app, rows, *, bulk=False):
         self.app = app
-        self.rows = rows
+        self.rows = tuple(rows)
+        self.bulk = bulk
         self.all = []
         self._iid_map = {}
         self.w = tk.Toplevel(parent)
-        self.w.title(tr("转会到…（{count} 名球员）", count=len(rows)))
+        if bulk:
+            title = tr("批量转会 {count} 名可见球员", count=len(rows))
+        else:
+            title = tr("转会 {player}（UID {uid}）", player=rows[0]["name"], uid=rows[0]["uid"])
+        self.w.title(title)
         self.w.configure(bg=BG)
         self.w.geometry("540x620")
         self.w.transient(parent)
@@ -1081,10 +1137,15 @@ class TeamPickDialog:
         name, ptr = self._iid_map.get(sel[0], (None, None))
         if not ptr:
             return
-        if not messagebox.askyesno(tr("确认"),
-                tr("把 {count} 名球员转会到「{name}」？", count=len(self.rows), name=name)
-                + "\n\n" + tr("会同时改写 player.team / contract.team / contract.senior_team。")
-                + "\n" + tr(SAVE_NOTICE), parent=self.w):
+        if self.bulk:
+            message = tr("把列表里可见的 {count} 名球员批量转会到「{name}」？",
+                         count=len(self.rows), name=name)
+        else:
+            player = self.rows[0]
+            message = tr("把 {player}（UID {uid}）转会到「{name}」？",
+                         player=player["name"], uid=player["uid"], name=name)
+        if not messagebox.askyesno(tr("确认"), message + "\n\n" + tr(SAVE_NOTICE),
+                                   default=messagebox.NO, parent=self.w):
             return
         self.w.destroy()
         self.app._batch_transfer(self.rows, ptr, name)

@@ -12,6 +12,8 @@
 
 构建脚本从上游配置生成用于本项目 C 组件的版本表。完整许可证和上游声明见以下链接。[LICENSE](LICENSE) · [FMLibreEditor 许可声明](https://github.com/tozmoz/FMLibreEditor#license)
 
+「阵容深度」的战术读取参照了上游公开的 FM27 战术结构资料，包括当前战术索引、位置掩码和两阶段槽位对应关系。阵容评分、分配、球探筛选和界面在本项目实现。[战术结构研究](https://github.com/tozmoz/FMLibreEditor/blob/main/docs/recon/fm27-tactics-and-value.md) · [战术管理器字段说明](https://github.com/tozmoz/FMLibreEditor/blob/main/crates/fmlibre-core/src/tactical_areas.rs)
+
 ## 自包含发布包 / Standalone release
 
 自包含发布包包含 Python、Tcl/Tk 和 PyInstaller 启动程序。各组件的许可随 App 放在 `Contents/Resources/Runtime Licenses`。

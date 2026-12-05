@@ -156,6 +156,60 @@ static void cmd_list(int fd,const char*arg,uintptr_t base,uint64_t players){
     sendall(fd,".\n",2);
 }
 
+static void cmd_scout(int fd, const char *args, uintptr_t base, uint64_t players) {
+    enum { POSITIONS = 0x148, SKILL_BYTES = 69, GENDER = 0x3A1,
+           CONTRACT = 0x2F0, CONTRACT_TEAM = 0x10, TEAM_CLUB = 0x30, VALUE = 0x22C };
+    int women, in_possession, out_of_possession, minimum;
+    if (sscanf(args, "%d %d %d %d", &women, &in_possession, &out_of_possession, &minimum) != 4 ||
+        women < 0 || women > 1 || in_possession < 0 || in_possession >= 15 ||
+        out_of_possession < 0 || out_of_possession >= 15 || minimum < 1 || minimum > 20) {
+        sendall(fd, "ERR args\n", 9);
+        return;
+    }
+    uint64_t begin, end;
+    if (!arr(base, players, &begin, &end)) {
+        sendall(fd, "ERR no_save\n", 12);
+        return;
+    }
+    if (sendall(fd, "OK\n", 3) < 0) return;
+    static const char hex[] = "0123456789abcdef";
+    for (uint64_t at = begin; at < end; at += 8) {
+        uint64_t player = 0;
+        uint8_t skills[SKILL_BYTES];
+        uint8_t gender;
+        uint16_t ca;
+        uint32_t uid;
+        if (!rd(at, &player, 8) || player < 0x10000000 ||
+            !rd(player + POSITIONS, skills, sizeof(skills)) ||
+            skills[in_possession] < minimum || skills[in_possession] > 20 ||
+            skills[out_of_possession] < minimum || skills[out_of_possession] > 20 ||
+            !rd(player + GENDER, &gender, 1) || !!(gender & 0x10) != women ||
+            !rd(player + P_CA, &ca, 2) || ca < 1 || ca > 200 ||
+            !rd(player + P_UID, &uid, 4) || !uid) continue;
+
+        uint64_t team, contract, owner_team, owner_club = 0;
+        int32_t prices[2];
+        if (!rd(player + P_TEAM, &team, 8) || !rd(player + CONTRACT, &contract, 8) ||
+            !rd(player + VALUE, prices, sizeof(prices))) continue;
+        if (contract > 0x10000000 && rd(contract + CONTRACT_TEAM, &owner_team, 8) && owner_team > 0x10000000)
+            rd(owner_team + TEAM_CLUB, &owner_club, 8);
+
+        char encoded[2 * SKILL_BYTES + 1];
+        for (size_t i = 0; i < sizeof(skills); i++) {
+            encoded[2 * i] = hex[skills[i] >> 4];
+            encoded[2 * i + 1] = hex[skills[i] & 15];
+        }
+        encoded[2 * SKILL_BYTES] = '\0';
+        char line[300];
+        int count = snprintf(line, sizeof(line), "%llx|%llx|%llx|%u|%u|%d|%d|%d|%s\n",
+                             (unsigned long long)player, (unsigned long long)team,
+                             (unsigned long long)owner_club, uid, ca, prices[0], prices[1],
+                             !team && !contract, encoded);
+        if (sendall(fd, line, (size_t)count) < 0) return;
+    }
+    sendall(fd, ".\n", 2);
+}
+
 static void cmd_peek(int fd,const char*arg){
     unsigned long long a=0; int len=0;
     if(sscanf(arg,"%llx %d",&a,&len)!=2||len<=0||len>65536){sendall(fd,"ERR args\n",9);return;}
@@ -227,6 +281,7 @@ static void handle(int fd){
     }
     if(strcmp(buf,"ARRAYS")==0) cmd_arrays(fd,base,profile);
     else if(strcmp(buf,"LIST")==0 || !strncmp(buf,"LIST ",5)) cmd_list(fd,buf+4,base,profile->players);
+    else if(!strncmp(buf,"SCOUT ",6)) cmd_scout(fd,buf+6,base,profile->players);
     else if(strcmp(buf,"TEAMS")==0) cmd_team(fd,base,profile->players);
     else if(!strncmp(buf,"DUMP ",5) || !strncmp(buf,"PEEK ",5)) cmd_peek(fd,buf+5);
     else if(!strncmp(buf,"POKE ",5)){

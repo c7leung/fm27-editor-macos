@@ -27,6 +27,43 @@ def tr(message, **values):
 
 
 ENGLISH = {
+    "阵容深度": "Squad Depth",
+    "请先载入有执教球队的存档": "Load a save with a club you manage.",
+    "当前游戏构建不支持读取双阶段战术": "Reading both tactical phases is unavailable for this FM27 build.",
+    "当前战术": "Current Tactic",
+    "当前战术 · 第 {number} 套": "Current tactic · Slot {number}",
+    "读取当前战术": "Read Current Tactic",
+    "有球": "In Possession",
+    "无球": "Out of Possession",
+    "建议首发": "Suggested Starter",
+    "建议替补": "Suggested Backup",
+    "可用人选": "Available Players",
+    "深度": "Depth",
+    "最高转会费参考 (£)": "Max. Indicative Fee (£)",
+    "只看自由身": "Free Agents Only",
+    "为所选位置找人": "Find Players for Selected Slot",
+    "有球 / 无球熟练度": "IP / OOP Familiarity",
+    "速度 / 加速 / 耐力": "Pace / Accel. / Stamina",
+    "适配分": "Fit Score",
+    "转会费参考": "Indicative Fee",
+    "自由身": "Free agent",
+    "存档已切换，请重新打开阵容深度": "The save changed. Reopen Squad Depth.",
+    "正在读取战术和一线队…": "Reading the tactic and first team…",
+    "读不到完整的双阶段站位，请在游戏中应用战术并离开战术页面后重试":
+        "Could not read both shapes. Apply your tactic and leave the in-game tactics screen, then try again.",
+    "阵容或战术在读取时发生变化，请刷新": "The squad or tactic changed during the read. Refresh to try again.",
+    "缺首发": "No Starter",
+    "缺专职替补": "No Dedicated Backup",
+    "两人覆盖": "Two Players",
+    "已分析 {count} 人。首发和替补不重复，伤员未列入分配。":
+        "Analysed {count} players. Each player is assigned once. Injured players are left out of the assignments.",
+    "请输入整数英镑，例如 150000": "Enter a whole amount in pounds, for example 150000.",
+    "正在从当前存档筛选球员…": "Searching for players in the current save…",
+    "战术已改变，请先读取当前战术": "The tactic has changed. Read the current tactic before searching.",
+    "球探扫描失败，请通过新版编辑器重新启动游戏":
+        "Player search failed. Restart the game through the updated editor.",
+    "{with_ball} → {without_ball} · {count} 名候选。费用参考游戏标价或身价，加盟意愿需在游戏内确认。":
+        "{with_ball} → {without_ball} · Candidates: {count}. Fees use asking prices or values. Check willingness to join in FM27.",
     "请选择 Steam 安装的 Football Manager 27 应用程序。":
         "Select the Football Manager 27 application installed by Steam.",
     "没有找到可用的 Football Manager 27。请选择 Steam 游戏文件夹中的 fm.app。":
@@ -182,7 +219,9 @@ ENGLISH = {
     "CA 提升至 PA": "Raise CA to PA",
     "恢复体能与士气": "Restore Fitness and Morale",
     "清除不满": "Clear Unhappiness",
-    "转会到…": "Transfer to…",
+    "转会此球员…": "Transfer This Player…",
+    "转会可见球员（批量）…": "Batch Transfer Visible Players…",
+    "请先选择一名球员": "Select a player first",
     "只改内存，游戏内存档才永久生效": "Changes are temporary until you save in Football Manager.",
     "把当前列表里所有 CA < PA 的球员拉到 PA？": "Raise CA to PA for all players with CA below PA in the current list?",
     "当前列表：体能拉满 / 疲劳清零 / 士气 20？": "Restore full fitness, remove fatigue and set morale to 20 for the current list?",
@@ -195,12 +234,13 @@ ENGLISH = {
     "转会完成：成功 {ok}，失败 {fail}": "Transfer complete: {ok} succeeded, {fail} failed",
     "{action} 执行中…": "{action} in progress…",
     "{action} 完成：成功 {ok}，失败 {fail}": "{action} complete: {ok} succeeded, {fail} failed",
-    "转会到…（{count} 名球员）": "Transfer Players ({count})",
+    "转会 {player}（UID {uid}）": "Transfer {player} (UID {uid})",
+    "批量转会 {count} 名可见球员": "Batch Transfer Visible Players ({count})",
     "搜索球队": "Search Teams",
     "取消": "Cancel",
     "确认转会": "Confirm Transfer",
     "请先选择一支球队": "Select a destination team first",
-    "把 {count} 名球员转会到「{name}」？": "Transfer the selected group of {count} to {name}?",
-    "会同时改写 player.team / contract.team / contract.senior_team。":
-        "This changes the club and senior team assignments in player and contract records.",
+    "把 {player}（UID {uid}）转会到「{name}」？": "Transfer {player} (UID {uid}) to {name}?",
+    "把列表里可见的 {count} 名球员批量转会到「{name}」？":
+        "Transfer all {count} players visible in the list to {name}?",
 }
