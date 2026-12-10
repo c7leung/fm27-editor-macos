@@ -1,114 +1,123 @@
 # FM27 Editor for macOS
 
-**FM27 Editor 1.2 for Apple Silicon Mac** · Free · 简体中文 / English
+**FM27 Editor 1.3 for Apple Silicon Mac** · Free · 繁體中文 / English
 
-下载仓库里的预编译包即可打开，不必自行构建，也不必安装 Python。
+下載倉庫裡的預先編譯包即可打開，不必自行構建，也不必安裝 Python。
 
-专门给 M 系列 Mac 上 Football Manager 27 玩家的轻量实时编辑器，自带简体中文和英文。主打日常快速改球员和俱乐部，不做国家、赛事、复杂转会条款等深度编辑，以降低误操作风险。
+專門給 M 系列 Mac 上 Football Manager 27 玩家的輕量即時編輯器，自帶簡體中文和英文。主打日常快速改球員和俱樂部，不做國家、賽事、複雜轉會條款等深度編輯，以降低誤操作風險。
 
 A lightweight real-time editor for Football Manager 27 on Apple silicon Macs, with Simplified Chinese and English interfaces. Download the prebuilt zip, unzip it, and open the app. You do not need to build it yourself or install Python. It focuses on everyday player and club edits, not deep editing of nations, competitions, or complex transfer clauses, so there is less risk of accidental changes.
 
-- **下载 / Download** · [FM27-Editor-1.2-macOS-arm64.zip](FM27-Editor-1.2-macOS-arm64.zip)
-- **更新日志 / Changelog** · [CHANGELOG.md](CHANGELOG.md)
-- **许可 / License** · 开源，采用 [GPL-3.0-or-later](LICENSE)
-- **兼容 / Compatibility** · Apple 芯片 Mac；仅 Steam 桌面版 FM27。支持 Steam 默认库、自定义库和手动选择安装位置。目前内置 **27.0.1**（Steam 构建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 配置。1.2 的阵容深度已在 27.1.1 的单人存档上验收。
-- **不支持 / Not supported** · Intel Mac、Epic 版、Football Manager Touch、Windows。只建议用于单人存档。
-- **签名 / Signing** · 发布包是本机构建的临时签名，尚未经过 Apple 公证。解压后首次打开时，系统可能提示无法验证开发者。
-- **SIP** · 使用本编辑器不需要关闭 SIP。 / You do not need to turn off SIP.
+- **下載 / Download** · [FM27-Editor-1.3-macOS-arm64.zip](FM27-Editor-1.3-macOS-arm64.zip)
+- **更新日誌 / Changelog** · [CHANGELOG.md](CHANGELOG.md)
+- **許可 / License** · 開源，採用 [GPL-3.0-or-later](LICENSE)
+- **相容 / Compatibility** · Apple 晶片 Mac；僅 Steam 桌面版 FM27。支援 Steam 預設庫、自訂庫和手動選擇安裝位置。目前內建 **27.0.1**（Steam 構建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 設定。陣容深度、簽入自由球員和釋放自由身適用於 **27.1.1**。
+- **不支援 / Not supported** · Intel Mac、Epic 版、Football Manager Touch、Windows。只建議用於單人存檔。
+- **簽名 / Signing** · 發布包是本機構建的臨時簽名，尚未經過 Apple 公證。解壓後首次打開時，系統可能提示無法驗證開發者。
+- **SIP** · 使用本編輯器不需要關閉 SIP。 / You do not need to turn off SIP.
 
-[中文](#中文) · [English](#english)
+[繁體中文](#繁體中文) · [English](#english)
 
-![球员编辑界面 / Player editor](screenshots/main-window.png)
+![球員編輯介面 / Player editor](screenshots/main-window.png)
 
-![俱乐部概览 / Club overview](screenshots/club-window.png)
+![俱樂部概覽 / Club overview](screenshots/club-window.png)
 
-![阵容深度 / Squad depth](screenshots/squad-depth.png)
+![陣容深度 / Squad depth](screenshots/squad-depth.png)
 
-## 中文
+## 繁體中文
 
-FM27 Editor 面向想快速修改球员 CA／PA、伤病、体能与士气、合同，以及俱乐部预算和设施的普通玩家，不用做复杂配置。选中球队和球员后，可以查看详细数据，或调整常用数值。
+修改器本身目前只有簡體中文和英文介面，尚未支援繁體中文。下面引用的按鈕名稱，仍是修改器裡顯示的簡體中文。未來可能會支援廣東話版本。
 
-### 能做什么
+FM27 Editor 面向想快速修改球員 CA／PA、傷病、體能與士氣、合約，以及俱樂部預算和設施的普通玩家，不用做複雜設定。選中球隊和球員後，可以查看詳細數據，或調整常用數值。
 
-- **查看球员** · 按球队浏览，在所选球队内按姓名或 UID 查找。可查看技术、精神、身体、门将和隐藏属性共 54 项（只读），以及出生资料、国家队数据、声望、性格、位置熟练度和合同信息。
-- **查看俱乐部** · 查看球场、球队声望、财务和设施，并在不同梯队间切换。阵容中双击球员即可打开详情。商务设施、球场、声望、票价、合同类型为只读。
-- **编辑球员** · 可调整 CA／PA、体能、锐度、疲劳、士气、周薪、合同到期年份（保留原月日）、满意度、出场满意和身价；也可清除该球员的伤病。
-- **批量操作** · 对当前球队列表提升 CA、恢复体能与士气或清除不满。
-- **转会** · 球员详情中的「转会此球员」只移动当前选中的一人。「球员」菜单的批量转会只移动搜索后列表中显示的球员。租将的合同归属不同，编辑器会跳过这类球员。
-- **编辑俱乐部** · 可调整结余、转会预算、总工资预算、下季工资预算、当前工资支出，以及训练设施、青训设施、青训教练、青训招募评分。下季工资预算可用于缓解低级联赛俱乐部在转会时合同工资受限制的问题。
-- **读档定位** · 载入或切换存档后，自动选择当前执教的俱乐部；同一存档内手动浏览其他球队时保留你的选择。未找到执教俱乐部时，显示全部球员。
+### 能做什麼
 
-修改先写入正在运行的游戏，必须在 FM27 里保存存档后才会保留。
+- **查看球員** · 按球隊瀏覽，在所選球隊內按姓名或 UID 查找。可查看技術、精神、身體、門將和隱藏屬性共 54 項（唯讀），以及出生資料、國家隊數據、聲望、性格、位置熟練度和合約資訊。
+- **查看俱樂部** · 查看球場、球隊聲望、財務和設施，並在不同梯隊間切換。陣容中雙擊球員即可打開詳情。商務設施、球場、聲望、票價、合約類型為唯讀。
+- **編輯球員** · 可調整 CA／PA、體能、銳度、疲勞、士氣、週薪、合約到期年份（保留原月日）、滿意度、出場滿意和身價；也可清除該球員的傷病。
+- **批量操作** · 對當前球隊列表提升 CA、恢復體能與士氣或清除不滿。
+- **轉會** · 球員詳情中的「转会此球员」同步更新原隊和目標隊的一線隊名單，並核對球員與合約歸屬。「球员」選單的批量轉會只處理篩選後可見的球員。編輯器會跳過租借球員。
+- **編輯俱樂部** · 可調整結餘、轉會預算、總工資預算、下季工資預算、當前工資支出，以及訓練設施、青訓設施、青訓教練、青訓招募評分。下季工資預算顯示「未设定」時也可填寫，用於下賽季規劃。董事會在談判時顯示的單份合約上限需在遊戲內確認。
+- **讀檔定位** · 載入或切換存檔後，自動選擇當前執教的俱樂部；同一存檔內手動瀏覽其他球隊時保留你的選擇。未找到執教俱樂部時，顯示全部球員。
 
-### 1.2 阵容深度
+修改先寫入正在運行的遊戲，必須在 FM27 裡保存存檔後才會保留。
 
-**27.1.1**（构建 `26797085`）读档后，在主界面点击「阵容深度」（需要已载入有执教球队的存档）。窗口读取执教球队当前战术的有球／无球站位和槽位对应关系，按位置熟练度与关键属性给出「建议首发」「建议替补」，并标出「缺首发」或「缺专职替补」。每名球员只分配一次，伤员不参与分配。这些是编辑器内的推荐，不会改写游戏里的首发阵容。
+### 陣容深度與補強篩選
 
-在游戏中布置战术，或从网上下载战术并在游戏里应用后，离开战术页面，再点「读取当前战术」刷新。选中一个位置后，可用「为所选位置找人」按「最高转会费参考 (£)」或「只看自由身」从当前存档筛选候选人；双击候选人可打开其球员详情。转会费参考使用游戏标价或身价，加盟意愿请在游戏中确认。实际转会仍走原来的「转会此球员」或批量转会入口。
+**27.1.1**（構建 `26797085`）讀檔後，在主介面點擊「阵容深度」（需要已載入有執教球隊的存檔）。視窗讀取執教球隊當前戰術的有球／無球站位和槽位對應關係，按位置熟練度與關鍵屬性給出「建议首发」「建议替补」，並標出「缺首发」或「缺专职替补」。每名球員只分配一次，傷員不參與分配。這些是編輯器內的推薦，不會改寫遊戲裡的首發陣容。
 
-### 运行要求
+在遊戲中佈置戰術，或從網上下載戰術並在遊戲裡應用後，離開戰術頁面，再點「读取当前战术」刷新。選中一個位置後，可用「为所选位置找人」按「最高转会费参考 (£)」或「只看自由身」從當前存檔篩選候選人；雙擊候選人可打開其球員詳情。預設開啟「现实优先」，參考本隊實力和球員所屬俱樂部的聲望，較低聲望的球隊優先顯示本國候選人。選中候選球員後，可點「复制姓名」或按 `⌘C`。轉會費參考遊戲標價或身價，實際加盟意願請在遊戲中確認。
 
-- Apple 芯片 Mac
-- Steam 版 FM27。编辑器会查找 Steam 游戏库中的安装位置，也兼容 `/Applications/fm.app`。
-- 目前内置 **27.0.1**（Steam 构建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 配置。1.2 的阵容深度已在 27.1.1 的单人存档上验收。游戏更新后若构建号变化，编辑器可能提示当前构建未受支持。
-- 使用预编译包时，不必安装 Python，也不必自行构建。
+**按戰術找人。** 作者用 AI 對照核對了球員數據，並親自用一支球隊試用過：就算只用自由球員，找到的候選人對每個戰術位置的匹配程度都很高，球隊勝率也提高了不少。
 
-### 下载与使用
+### 簽入和釋放自由球員
 
-1. 下载 [`FM27-Editor-1.2-macOS-arm64.zip`](FM27-Editor-1.2-macOS-arm64.zip)，解压后得到 `FM27 Editor.app`。这个包已自带 Python 和 Tk。
-2. 先为单人存档留一份备份。
-3. 如果 FM27 已经在运行，请在游戏内正常退出。
-4. 打开 `FM27 Editor.app`，由编辑器启动游戏。如果无法自动找到 FM27，会提示选择 Steam 安装的应用程序，通常是游戏文件夹里的 `fm.app`，并记住这次选择。
-5. 在游戏中读档，编辑器会自动选择存档里你执教的俱乐部。未找到执教的俱乐部时，会显示全部球员。
-6. 改完后务必在 FM27 里保存存档，否则修改不会保留。
+- 在自由球員詳情點擊「签入自由球员」，選擇俱樂部，輸入英鎊週薪和合約到期日（`YYYY-MM-DD`）。確認後建立合約並直接加入目標一線隊。請在遊戲暫停時操作。
+- 在你執教的一線隊球員詳情點擊「释放为自由身」。若球員仍在遊戲中的首發或替補名單，先撤下再釋放。
 
-在 macOS 菜单栏的 **Language / 语言** 中选择 **English** 或 **简体中文**。编辑器会重新打开，并记住上次的选择。默认是简体中文。球员、球队和球场等名称来自游戏。
+### 運行要求
 
-只建议用于单人存档。
+- Apple 晶片 Mac
+- Steam 版 FM27。編輯器會查找 Steam 遊戲庫中的安裝位置，也相容 `/Applications/fm.app`。
+- 目前內建 **27.0.1**（Steam 構建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 設定。陣容深度、簽入自由球員和釋放自由身適用於 **27.1.1**。遊戲更新後若構建號變化，編輯器可能提示當前構建未受支援。
+- 使用預先編譯的壓縮包時，不必安裝 Python，也不必自行構建。
 
-### 从源码构建
+### 下載與使用
 
-如果你想自己构建，需要 Xcode Command Line Tools，以及带 Tkinter 的 Python 3.11 或以上版本。建议使用 [python.org](https://www.python.org/downloads/) 的官方安装包；Homebrew 版的 Python 常常没有 Tkinter。
+1. 下載 [`FM27-Editor-1.3-macOS-arm64.zip`](FM27-Editor-1.3-macOS-arm64.zip)，解壓後得到 `FM27 Editor.app`。這個壓縮包已內建 Python 和 Tk。
+2. 先為單人存檔留一份備份。
+3. 如果 FM27 已經在運行，請在遊戲內正常退出。
+4. 打開 `FM27 Editor.app`，由編輯器啟動遊戲。如果無法自動找到 FM27，會提示選擇 Steam 安裝的應用程式，通常是遊戲資料夾裡的 `fm.app`，並記住這次選擇。
+5. 在遊戲中讀檔，編輯器會自動選擇存檔裡你執教的俱樂部。未找到執教的俱樂部時，會顯示全部球員。
+6. 改完後務必在 FM27 裡保存存檔，否則修改不會保留。
+
+在 macOS 選單列的 **Language / 语言** 中選擇 **English** 或 **简体中文**。編輯器會重新打開，並記住上次的選擇。預設是簡體中文。球員、球隊和球場等名稱來自遊戲。
+
+只建議用於單人存檔。
+
+### 從原始碼構建
+
+如果你想自己構建，需要 Xcode Command Line Tools，以及帶 Tkinter 的 Python 3.11 或以上版本。建議使用 [python.org](https://www.python.org/downloads/) 的官方安裝包；Homebrew 版的 Python 常常沒有 Tkinter。
 
 ```sh
 python3 -c 'import tkinter, tomllib; print(tkinter.TkVersion)'
 python3 build.py
 ```
 
-构建完成后，项目目录会出现 `FM27 Editor.app`。这个版本仍依赖本机已安装的 Python。如果该应用已存在，先删掉再构建，或用 `python3 build.py --output` 指定其他路径。
+構建完成後，專案目錄會出現 `FM27 Editor.app`。這個版本仍依賴本機已安裝的 Python。如果該應用已存在，先刪掉再構建，或用 `python3 build.py --output` 指定其他路徑。
 
-若要像发布包一样打出自包含应用（内置 Python 和 Tk），需要先安装 PyInstaller，然后运行：
+若要像發布包一樣打出自包含應用（內建 Python 和 Tk），需要先安裝 PyInstaller，然後運行：
 
 ```sh
 python3 build.py --standalone
 ```
 
-### 常见问题
+### 常見問題
 
-**游戏更新补丁后怎么办？**  
-目前按 Steam 构建号适配。如果游戏更新后构建号变了，编辑器可能会提示当前构建未受支持。这时先不要继续改档，等本项目补上对应构建的配置后再用。阵容深度目前只在 **27.1.1**（`26797085`）上读取双阶段战术；其他已支持构建仍可做日常球员和俱乐部编辑。
+**遊戲更新補丁後怎麼辦？**  
+目前按 Steam 構建號適配。如果遊戲更新後構建號變了，編輯器可能會提示當前構建未受支援。這時先不要繼續改檔，等本專案補上對應構建的設定後再用。雙階段陣容深度、簽入自由球員和釋放自由身適用於 **27.1.1**（`26797085`）。其他已支援構建仍可做日常球員和俱樂部編輯。
 
-**打开时提示“无法验证开发者”怎么办？**  
-这个应用是本机构建、使用临时签名，尚未经过 Apple 公证，系统可能拦截。请先尝试打开，如果被拦截，再到「系统设置 → 隐私与安全性」里允许打开这个应用。仓库提供预编译 zip，但并不是已公证的安装包。
+**打開時提示「無法驗證開發者」怎麼辦？**  
+這個應用是本機構建、使用臨時簽名，尚未經過 Apple 公證，系統可能攔截。請先嘗試打開，如果被攔截，再到「系統設定 → 隱私與安全性」裡允許打開這個應用。倉庫提供預先編譯的 zip，但並不是已公證的安裝包。
 
-**需要关闭 SIP 吗？**  
-不需要。使用本编辑器不必关闭或调整 SIP。
+**需要關閉 SIP 嗎？**  
+不需要。使用本編輯器不必關閉或調整 SIP。
 
-**不支持什么？**  
-不支持 Intel Mac、Epic 版、Football Manager Touch 和 Windows。也不做国家、赛事、复杂转会条款等深度编辑。只建议用于单人存档。
+**不支援什麼？**  
+不支援 Intel Mac、Epic 版、Football Manager Touch 和 Windows。也不做國家、賽事、複雜轉會條款等深度編輯。只建議用於單人存檔。
 
-**怎么备份存档？**  
-使用前先为单人存档留一份备份。修改先写入正在运行的游戏，必须在 FM27 里保存存档后才会保留。
+**怎麼備份存檔？**  
+使用前先為單人存檔留一份備份。修改先寫入正在運行的遊戲，必須在 FM27 裡保存存檔後才會保留。
 
 ### 上游
 
-字段布局和 Steam 构建配置来自 [FMLibreEditor](https://github.com/tozmoz/FMLibreEditor)。具体文件、固定提交和许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。自包含发布包还包含 Python、Tcl/Tk 和 PyInstaller 启动程序，许可文本在应用的 `Contents/Resources/Runtime Licenses`。
+欄位佈局和 Steam 構建設定來自 [FMLibreEditor](https://github.com/tozmoz/FMLibreEditor)。具體檔案、固定提交和許可見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。自包含發布包還包含 Python、Tcl/Tk 和 PyInstaller 啟動程式，許可文本在應用的 `Contents/Resources/Runtime Licenses`。
 
-### 许可
+### 許可
 
-本项目按 [GPL-3.0-or-later](LICENSE) 发布。Football Manager 及相关商标归各自权利人所有。本项目是独立社区项目，使用风险自负。
+本專案按 [GPL-3.0-or-later](LICENSE) 發布。Football Manager 及相關商標歸各自權利人所有。本專案是獨立社群專案，使用風險自負。
 
-本项目目前完全依靠 vibe coding 完成，之后有时间会再把应用写完整。
+本專案目前完全依靠 vibe coding 完成，之後有時間會再把應用寫完整。
 
 ## English
 
@@ -120,28 +129,35 @@ FM27 Editor is for everyday players who want to quickly change player CA/PA, inj
 - **View clubs** · Inspect the stadium, club reputation, finances, and facilities, and switch between related squads. Double-click a player in the squad to open their details. Corporate facilities, stadium, reputation, ticket price, and contract type are read-only.
 - **Edit players** · You can change CA/PA, condition, sharpness, jadedness, morale, weekly wage, contract expiry year (the original month and day are kept), happiness, playing-time happiness, and transfer value. You can also clear that player's injuries.
 - **Batch actions** · Raise CA to PA, restore condition and morale, or clear unhappiness for the current team's list.
-- **Transfers** · Transfer This Player in the player details moves only the selected player. Batch Transfer Visible Players in the Player menu uses the filtered list on screen. The editor skips loanees whose contract belongs to another club.
-- **Edit clubs** · You can change balance, transfer budget, total wage budget, next-season wage budget, and current wage spending, plus the ratings for training, youth facilities, youth coaching, and youth recruitment. Next-season wage budget can help when a lower-division club is limited by contract wages during transfers.
+- **Transfers** · Transfer This Player updates both first-team rosters and checks the player and contract links. Batch Transfer Visible Players uses the filtered list on screen. The editor skips loanees.
+- **Edit clubs** · You can change balance, transfer budget, total wage budget, next-season wage budget, and current wage spending, plus the ratings for training, youth facilities, youth coaching, and youth recruitment. You can enter a next-season budget when no amount has been set. Check individual contract limits in the game's negotiation screen.
 - **Save focus** · After you load or switch saves, the editor selects the club you manage. Manual browsing of other teams is kept within the same save. If no managed club is found, it shows all players.
 
 Changes are written into the running game first, and only become permanent after you save inside FM27.
 
-### Squad Depth in 1.2
+### Squad Depth and recruitment
 
 On **27.1.1** (build `26797085`), load a save that has a managed club and open **Squad Depth**. The window reads the active tactic's in-possession and out-of-possession shapes and the pairing between them. It uses positional familiarity and key attributes to suggest a starter and a backup for each of the 11 slots, marks **No Starter** / **No Dedicated Backup** gaps, assigns each player only once, and leaves injured players out of the assignment. These are recommendations inside the editor; they do not rewrite the in-game starting XI.
 
-After you set a tactic in FM, or download a tactic and apply it in-game, leave the tactics screen and click **Read Current Tactic** to refresh. Select a slot, then use **Find Players for Selected Slot** with **Max. Indicative Fee (£)** or **Free Agents Only** to shortlist candidates from the current save. Double-click a candidate to open their player details. Fee figures use asking prices or values; check willingness to join in FM27. Actual transfers still use Transfer This Player or Batch Transfer Visible Players.
+After you set a tactic in FM, or download a tactic and apply it in-game, leave the tactics screen and click **Read Current Tactic** to refresh. Select a slot, then use **Find Players for Selected Slot** with **Max. Indicative Fee (£)** or **Free Agents Only** to shortlist candidates from the current save. Double-click a candidate to open their player details. Realistic Targets is enabled by default. It uses your first-team level and the candidate club’s reputation. Lower-reputation clubs see local candidates first. Select a candidate and click **Copy Name** or press `⌘C`. Fee estimates use asking prices or values. Check willingness to join in FM27.
+
+**Find players for your tactic.** I cross-checked the player data with AI and then tried it myself with a team: even when using only free agents, the candidates matched each tactical slot very well, and my team's win rate went up noticeably.
+
+### Signing and releasing free agents
+
+- Open a free agent and click **Sign Free Agent**. Choose a club, enter the weekly wage in pounds, and set the expiry date (`YYYY-MM-DD`). Confirm to create a contract and add the player directly to the destination first team. Pause FM27 before signing.
+- Open a player in the first team you manage and click **Release as Free Agent**. If the player is in the starting XI or on the bench, remove them from the match selection in FM27 first.
 
 ### Requirements
 
 - Apple silicon Mac
 - Steam FM27. The editor checks Steam library folders and still supports `/Applications/fm.app`.
-- Currently ships arm64 profiles for **27.0.1** (Steam build `26385295`) and **27.1.1** (`26797085`). Squad Depth is available on 27.1.1 and was tested on a single-player save. After a game update, if the build number changes, the editor may report that the current build is not supported.
+- Currently ships arm64 profiles for **27.0.1** (Steam build `26385295`) and **27.1.1** (`26797085`). Squad Depth, free-agent signing, and release are available on **27.1.1**. After a game update, if the build number changes, the editor may report that the current build is not supported.
 - The prebuilt zip can be used as is. You do not need to install Python or build the app yourself.
 
 ### Download and use
 
-1. Download [`FM27-Editor-1.2-macOS-arm64.zip`](FM27-Editor-1.2-macOS-arm64.zip) and unzip it to get `FM27 Editor.app`. The package already includes Python and Tk.
+1. Download [`FM27-Editor-1.3-macOS-arm64.zip`](FM27-Editor-1.3-macOS-arm64.zip) and unzip it to get `FM27 Editor.app`. The package already includes Python and Tk.
 2. Back up your single-player save first.
 3. If FM27 is already running, quit it normally from inside the game.
 4. Open `FM27 Editor.app` and let it launch the game. If the editor cannot find FM27 automatically, you will be asked to select the Steam-installed app, usually `fm.app` in the game folder. The editor remembers your selection.
@@ -172,7 +188,7 @@ python3 build.py --standalone
 ### FAQ
 
 **What happens after a game update?**  
-The editor is matched to Steam build numbers. If an update changes the build number, the editor may report that the current build is not supported. Do not keep editing that save until this project has a profile for the new build. Squad Depth currently reads dual-phase tactics only on **27.1.1** (`26797085`); everyday player and club editing still works on the other supported builds.
+The editor is matched to Steam build numbers. If an update changes the build number, the editor may report that the current build is not supported. Do not keep editing that save until this project has a profile for the new build. Dual-phase Squad Depth, free-agent signing, and release are available on **27.1.1** (`26797085`). Everyday player and club editing is available on the other supported builds.
 
 **What if macOS says it can't verify the developer?**  
 The app is built locally with an ad-hoc signature and is not notarized by Apple, so macOS may block it. Try opening it, then allow it in System Settings → Privacy & Security if it is blocked. The repository ships a prebuilt zip, but it is not a notarized installer.

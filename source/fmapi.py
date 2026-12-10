@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """FM27 Editor API —— 所有语义都在这层，core 只提供原始内存访问"""
 import socket, tomllib, os, struct
+from datetime import date
 from uuid import UUID
 from localization import tr
 
@@ -29,6 +30,7 @@ TACTIC_BUILD = UUID("F53EAD40-BD51-307F-9BD8-BA24577BF2AF").bytes
 # The pairing at 0x7B4 was checked against Cheltenham's two phases on this build.
 TACTIC_PAIRING = 0x7B4
 TACTIC_RECORD_SIZE = TACTIC_PAIRING + 11
+TACTIC_CLUB_NATION = 0xE8  # Checked against the 27.1.1 scouting save.
 TACTIC_POSITIONS = dict(zip((0, *range(2, 15)),
     ("GK", "DR", "DL", "DC", "WBR", "WBL", "DM", "MR", "ML", "MC", "AMR", "AML", "AMC", "ST")))
 POSITION_KEYS = ("GK", "SW", "DL", "DC", "DR", "DM", "ML", "MC", "MR", "AML", "AMC", "AMR", "ST", "WBL", "WBR")
@@ -378,6 +380,26 @@ def club_ptr(team_ptr):
     return v if v > 0x10000000 else 0
 
 
+def club_team_reputation(club):
+    """The senior team's reputation, including for players out on loan."""
+    if not _valid_ptr(club):
+        return None
+    team_list = _read_uint(club + LAY["club"]["teams"], 8)
+    if not _valid_ptr(team_list):
+        return None
+    team = _read_uint(team_list, 8)
+    if not _valid_ptr(team) or club_ptr(team) != club:
+        return None
+    value = get_field(team, "team", "reputation", 2)
+    return value if value and value <= 10_000 else None
+
+
+def club_nation(club):
+    if _valid_ptr(club):
+        return _read_uint(club + TACTIC_CLUB_NATION, 8)
+    return 0
+
+
 def _game_plugin_uuid(base):
     header = peek(base, 32)
     if header is None or len(header) != 32:
@@ -585,9 +607,11 @@ def club_block(team_ptr):
             if value:
                 out["corporate"] = value[0]
             address = _next_season_wage_budget_address(fin, profile)
-            if address is not None and (value := peek(address, 4)) is not None:
+            if address is not None and (value := peek(address, 4)) and len(value) == 4:
                 budget = int.from_bytes(value, "little", signed=True)
-                if check_range("next_season_wage_budget", budget)[0]:
+                if budget == -1:
+                    out["next_season_wage_budget"] = None
+                elif check_range("next_season_wage_budget", budget)[0]:
                     out["next_season_wage_budget"] = budget
     # 设施
     ib = peek(club + LAY["club"]["info"], 8)
@@ -649,7 +673,10 @@ def set_club_field(team_ptr, key, value):
             if address is None:
                 return False
             previous = peek(address, 4)
-            if previous is None or not check_range(key, int.from_bytes(previous, "little", signed=True))[0]:
+            if previous is None or len(previous) != 4:
+                return False
+            previous_budget = int.from_bytes(previous, "little", signed=True)
+            if previous_budget != -1 and not check_range(key, previous_budget)[0]:
                 return False
             expected = value.to_bytes(4, "little", signed=True)
             if previous == expected:
@@ -855,52 +882,98 @@ def clear_injuries(player_ptr):
     return poke(ip + INJ_END, 8, begin).startswith("OK")
 
 # ---- 搬人 ----
-def transfer_player(player_ptr, new_team_ptr, *, expected_uid):
-    """Move one verified player and their contract to the selected team."""
-    if get_field(player_ptr, "player", "uid", 4) != expected_uid or not club_ptr(new_team_ptr):
-        return False
-    player = LAY["player"]
-    current_team = get_field(player_ptr, "player", "team", 8)
-    contract = get_field(player_ptr, "player", "contract", 8)
-    if current_team is None or contract is None:
-        return False
-    if current_team == new_team_ptr:
+class TransferError(RuntimeError):
+    def __init__(self, message, *, stop_batch=False):
+        super().__init__(tr(message))
+        self.stop_batch = stop_batch
+
+
+def _transfer_reply(reply):
+    if reply == "OK moved":
         return True
-
-    previous = {player_ptr + player["team"]: current_team}
-    if contract:
-        if not _valid_ptr(contract):
-            return False
-        employer = get_field(contract, "contract", "team", 8)
-        senior_team = get_field(contract, "contract", "senior_team", 8)
-        current_club = club_ptr(current_team) if current_team else 0
-        # Moving a loanee would otherwise overwrite their parent club.
-        if not current_club or not employer or senior_team is None or club_ptr(employer) != current_club:
-            return False
-        previous[contract + LAY["contract"]["team"]] = employer
-        previous[contract + LAY["contract"]["senior_team"]] = senior_team
-
-    attempted = []
-    try:
-        for address, value in previous.items():
-            if value == new_team_ptr:
-                continue
-            attempted.append(address)
-            if not poke(address, 8, new_team_ptr).startswith("OK"):
-                break
-        else:
-            destination = new_team_ptr.to_bytes(8, "little")
-            if all(peek(address, 8) == destination for address in previous):
-                return True
-    except OSError:
-        pass
-
-    # Roll back only fields still holding the destination we tried to write.
-    destination = new_team_ptr.to_bytes(8, "little")
-    for address in reversed(attempted):
-        try:
-            if peek(address, 8) == destination:
-                poke(address, 8, previous[address])
-        except OSError:
-            pass
+    if reply == "OK already":
+        raise TransferError("该球员已在目标一线队")
+    errors = {
+        "ERR unknown": ("请退出 FM27，再从新版编辑器启动游戏以启用转队修复", True),
+        "ERR senior": ("即时转队仅支持两家俱乐部的一线队", False),
+        "ERR contract": ("球员没有可转移的一线队合同。自由身请在游戏中签约。", False),
+        "ERR membership": ("球员所属球队与实际名单不一致，或无法核对名单，已取消转队", False),
+        "ERR capacity": ("目标一线队名单没有可用空间，已取消转队", True),
+        "ERR changed": ("转队时数据发生变化，未完成转队。请刷新名单后重试。", True),
+        "ERR rollback": ("无法确认回滚完成。请停止编辑并读回转队前的存档。", True),
+        "ERR signing_build": ("当前 FM27 构建不支持签入自由球员", True),
+        "ERR terms": ("周薪或到期日无效。到期日须晚于存档中的今天。", False),
+        "ERR not_free": ("该球员目前仍有球队或合同，无法按自由身签入", False),
+        "ERR eligibility": ("该球员与目标一线队不匹配", False),
+        "ERR template": ("目标球队没有可验证的成年球员合同可作模板", False),
+        "ERR pool": ("无法验证合同时的可用位置，已取消签约", True),
+    }
+    if reply in errors:
+        message, stop_batch = errors[reply]
+        raise TransferError(message, stop_batch=stop_batch)
     return False
+
+
+def transfer_player(player_ptr, new_team_ptr, *, expected_uid):
+    """Move the player, contract and both native senior rosters together."""
+    return _transfer_reply(send(f"MOVE2 {player_ptr:x} {new_team_ptr:x} {expected_uid}").strip())
+
+
+def signing_game_date():
+    profile = arrays()
+    if not profile or not profile["players"][2] or _game_plugin_uuid(profile["gp_base"]) != TACTIC_BUILD:
+        raise TransferError("当前 FM27 构建不支持签入自由球员")
+    raw = _read_uint(profile["gp_base"] + 0x5791DC8, 4)
+    value = _doy_to_date(raw >> 16, raw & 0x1FF)
+    if not value or not 1900 <= raw >> 16 <= 2200:
+        raise TransferError("无法读取存档中的日期")
+    return date.fromisoformat(value)
+
+
+def sign_free_agent(player_ptr, team_ptr, *, expected_uid, wage, expires, dry_run=False):
+    if type(wage) is not int or not 0 <= wage <= 1_000_000 or type(expires) is not date:
+        raise TransferError("周薪或到期日无效。到期日须晚于存档中的今天。")
+    packed = (expires.year << 16) | expires.timetuple().tm_yday
+    command = "SIGNCHECK" if dry_run else "SIGN"
+    reply = send(f"{command} {player_ptr:x} {team_ptr:x} {expected_uid} {wage} {packed}").strip()
+    return (reply == ("OK ready" if dry_run else "OK signed")) or _transfer_reply(reply)
+
+
+def release_player(player_ptr, *, expected_uid):
+    """Release a player from the managed senior squad after checking active selections."""
+    profile = arrays()
+    if not profile or not profile["players"][2] or _game_plugin_uuid(profile["gp_base"]) != TACTIC_BUILD:
+        raise TransferError("当前游戏构建不支持核对解约所需的战术名单")
+    team = get_field(player_ptr, "player", "team", 8)
+    if not team or team not in managed_club_teams(profile):
+        raise TransferError("只能释放当前执教球队的一线队球员")
+    if get_field(player_ptr, "player", "uid", 4) != expected_uid:
+        return False
+    selection = LAY["selection"]
+    person = _read_uint(player_ptr + selection["player_person"], 4)
+    club_teams = _pointer_vector(club_ptr(team) + LAY["club"]["teams"], 32)
+    tactics = LAY["tactics"]
+    tactics_root = _read_uint(profile["gp_base"] + 0x5788320, 8)
+    managers = _pointer_vector(tactics_root + tactics["managers"], 64) if _valid_ptr(tactics_root) else ()
+    if not person or person == 0xFFFFFFFF or not club_teams or not managers:
+        raise TransferError("无法核对执教球队的比赛名单，已取消解约")
+    verified_senior = False
+    for squad in club_teams:
+        raw_id = peek(squad + tactics["team_id"], 4) if _valid_ptr(squad) else None
+        if not raw_id or len(raw_id) != 4:
+            raise TransferError("无法核对执教球队的比赛名单，已取消解约")
+        ident = struct.unpack("<i", raw_id)[0]
+        for manager in managers:
+            entry = _team_tactic_entry(manager, ident, tactics)
+            if not entry:
+                continue
+            # In 26797085 the prepared selection starts immediately before its +0x1008 list.
+            table = peek(entry + 0x1000 + selection["slots"], 4 * selection["count"])
+            if not table or len(table) != 4 * selection["count"]:
+                raise TransferError("无法核对执教球队的比赛名单，已取消解约")
+            if any(value == person for (value,) in struct.iter_unpack("<I", table)):
+                raise TransferError("请先在 FM27 中把该球员从首发和替补名单移除，再释放为自由身")
+            verified_senior |= squad == team
+    if not verified_senior:
+        raise TransferError("无法核对执教球队的比赛名单，已取消解约")
+    return _transfer_reply(send(f"RELEASE {player_ptr:x} {team:x} {expected_uid}").strip())

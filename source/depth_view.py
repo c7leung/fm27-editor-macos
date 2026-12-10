@@ -1,13 +1,12 @@
 """The managed club's tactical depth and recruitment window."""
 
-import heapq
 import threading
 import tkinter as tk
 from tkinter import ttk
 
 import fmapi
 from localization import tr
-from squad_depth import MIN_POSITION, asking_cost, depth_chart, fit, position_ratings
+from squad_depth import MIN_POSITION, asking_cost, depth_chart, fit, position_ratings, recruitment_limits
 
 
 def _position_label(placement):
@@ -47,17 +46,24 @@ class DepthView(tk.Toplevel):
         self.max_fee = ttk.Entry(filters, width=12)
         self.max_fee.pack(side="left", padx=(0, 12))
         self.free = tk.BooleanVar(self)
-        ttk.Checkbutton(filters, text=tr("只看自由身"), variable=self.free).pack(side="left")
+        ttk.Checkbutton(filters, text=tr("只看自由身"), variable=self.free).pack(side="left", padx=(0, 12))
+        self.realistic = tk.BooleanVar(self, value=True)
+        ttk.Checkbutton(filters, text=tr("现实优先"), variable=self.realistic).pack(side="left")
+        self.copy_name = ttk.Button(filters, text=tr("复制姓名"), command=self._copy_candidate_name, state="disabled")
+        self.copy_name.pack(side="right")
         self.search = ttk.Button(filters, text=tr("为所选位置找人"), command=self._search, state="disabled")
-        self.search.pack(side="right")
+        self.search.pack(side="right", padx=(0, 8))
+
+        self.status = ttk.Label(self, padding=(12, 9), wraplength=740)
+        self.status.pack(side="bottom", fill="x")
 
         self.results = self._table(
             (("name", "球员", 180), ("club", "俱乐部", 160), ("ratings", "有球 / 无球熟练度", 120),
-             ("physical", "速度 / 加速 / 耐力", 125), ("fit", "适配分", 70), ("fee", "转会费参考", 110)), 6,
+             ("physical", "速度 / 加速 / 耐力", 125), ("fit", "适配分", 70), ("fee", "转会费参考", 110)), 3,
             expand=True)
         self.results.bind("<Double-1>", self._open_candidate)
-        self.status = ttk.Label(self, padding=(12, 9), wraplength=760)
-        self.status.pack(fill="x")
+        self.results.bind("<<TreeviewSelect>>", self._candidate_selection_changed)
+        self.results.bind("<Command-c>", self._copy_candidate_name)
         self._refresh()
 
     def _table(self, columns, height, expand=False):
@@ -108,6 +114,19 @@ class DepthView(tk.Toplevel):
     def _clear_results(self):
         self.candidates.clear()
         self.results.delete(*self.results.get_children())
+        self._candidate_selection_changed()
+
+    def _candidate_selection_changed(self, _event=None):
+        self.copy_name.state(["!disabled" if self.results.selection() else "disabled"])
+
+    def _copy_candidate_name(self, _event=None):
+        selected = self.results.selection()
+        if selected:
+            name = self.results.set(selected[0], "name")
+            self.clipboard_clear()
+            self.clipboard_append(name)
+            self.status.config(text=tr("已复制姓名：{name}", name=name))
+        return "break"
 
     def _slot_changed(self, _event=None):
         active = bool(self.depth.selection()) and not self.reload.instate(["disabled"])
@@ -162,23 +181,37 @@ class DepthView(tk.Toplevel):
             return
         ceiling = int(maximum) if maximum else None
         free_only = self.free.get()
+        realistic = self.realistic.get()
         tactic = self.tactic
         slot = tactic[1][int(selected[0])]
         self._clear_results()
-        self._run("正在从当前存档筛选球员…", lambda profile: self._find(profile, tactic, slot, ceiling, free_only),
-                  lambda rows: self._show_candidates(slot, rows))
+        self._run("正在从当前存档筛选球员…",
+                  lambda profile: self._find(profile, tactic, slot, ceiling, free_only, realistic),
+                  lambda rows: self._show_candidates(slot, rows, realistic))
 
-    def _find(self, profile, tactic, slot, ceiling, free_only):
+    def _find(self, profile, tactic, slot, ceiling, free_only, realistic=True):
         if fmapi.current_tactic(profile, self.team) != tactic:
             raise RuntimeError(tr("战术已改变，请先读取当前战术"))
         club = fmapi.club_ptr(self.team)
         if not club:
             raise RuntimeError(tr("读不到俱乐部数据（读档了吗？）"))
         women = fmapi.is_women_team(self.team)
+        max_ca, max_reputation, home_nation = 200, None, 0
+        if realistic:
+            roster, _ = fmapi.list_players(self.team)
+            if roster is None:
+                raise RuntimeError(tr("没有球员数据"))
+            team_reputation = fmapi.get_field(self.team, "team", "reputation", 2)
+            max_ca, max_reputation = recruitment_limits(roster, team_reputation)
+            if team_reputation and team_reputation < 6000:
+                nation = fmapi.club_nation(club)
+                if nation and fmapi.nation_name(nation):
+                    home_nation = nation
 
         def ranked():
             for player in fmapi.scouting_players(women, slot, MIN_POSITION):
-                if player["team"] == self.team or player["owner_club"] == club or (free_only and not player["free"]):
+                if (player["team"] == self.team or player["owner_club"] == club or player["ca"] > max_ca
+                        or (free_only and not player["free"])):
                     continue
                 fee = asking_cost(player)
                 if ceiling is not None and (fee is None or fee > ceiling):
@@ -188,27 +221,49 @@ class DepthView(tk.Toplevel):
                     yield score, ratings, fee, player
 
         key = lambda row: (row[0], min(row[1]), row[2] is not None, -(row[2] or 0), -row[3]["uid"])
-        rows, seen, clubs = [], set(), {0: (0, "")}
-        for score, ratings, fee, player in heapq.nlargest(150, ranked(), key=key):
+        rows, other_markets, seen = [], [], set()
+        team_clubs, club_reputations, club_names, club_nations = {0: 0}, {}, {0: ""}, {}
+        for score, ratings, fee, player in sorted(ranked(), key=key, reverse=True):
             team, uid = player["team"], player["uid"]
             if uid in seen:
                 continue
-            if team not in clubs:
-                clubs[team] = fmapi.club_ptr(team), fmapi.club_name(team)
-            if clubs[team][0] == club:
+            if team not in team_clubs:
+                team_clubs[team] = fmapi.club_ptr(team)
+            current_club = team_clubs[team]
+            if current_club == club:
                 continue
+            employer = player["owner_club"] or current_club
+            if max_reputation is not None and employer:
+                if employer not in club_reputations:
+                    club_reputations[employer] = fmapi.club_team_reputation(employer)
+                reputation = club_reputations[employer]
+                if reputation is not None and reputation > max_reputation:
+                    continue
+            local = True
+            if home_nation and current_club:
+                if current_club not in club_nations:
+                    club_nations[current_club] = fmapi.club_nation(current_club)
+                local = club_nations[current_club] == home_nation
+                if not local and len(other_markets) == 25:
+                    continue
             live = fmapi.dump_player(player["ptr"])
             if not live or live["uid"] != uid or live["team"] != team:
                 continue
+            if home_nation and not current_club:
+                local = live["nation_pointer"] == home_nation
+                if not local and len(other_markets) == 25:
+                    continue
             seen.add(uid)
-            rows.append((score, ratings, fee, player, live["name"], clubs[team][1]))
+            if team not in club_names:
+                club_names[team] = fmapi.club_name(team)
+            (rows if local else other_markets).append((score, ratings, fee, player, live["name"], club_names[team]))
             if len(rows) == 25:
                 break
         if fmapi.current_tactic(profile, self.team) != tactic:
             raise RuntimeError(tr("战术已改变，请先读取当前战术"))
-        return rows
+        return (rows + other_markets)[:25]
 
-    def _show_candidates(self, slot, rows):
+    def _show_candidates(self, slot, rows, realistic):
         for score, ratings, fee, player, name, club in rows:
             iid = str(player["uid"])
             self.candidates[iid] = player
@@ -217,6 +272,9 @@ class DepthView(tk.Toplevel):
             self.results.insert("", "end", iid=iid, values=(name, club or (tr("自由身") if player["free"] else "—"),
                 f"{ratings[0]} / {ratings[1]}", physical, score, "—" if fee is None else f"£{fee:,}"))
         with_ball, without_ball = map(_position_label, slot)
+        if realistic and not rows:
+            self.status.config(text=tr("现实优先没有找到符合条件的球员。可放宽费用条件，或取消「现实优先」搜索全库。"))
+            return
         self.status.config(text=tr("{with_ball} → {without_ball} · {count} 名候选。费用参考游戏标价或身价，加盟意愿需在游戏内确认。",
                                    with_ball=with_ball, without_ball=without_ball, count=len(rows)))
 

@@ -14,6 +14,7 @@
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
 #include <mach/mach.h>
+#include <mach/mach_vm.h>
 #include <stdint.h>
 #include <stddef.h>
 
@@ -23,12 +24,31 @@ static FILE *g_log;
 static int rd(uint64_t a,void*b,size_t l){vm_size_t g=0;return vm_read_overwrite(mach_task_self(),a,l,(vm_address_t)b,&g)==KERN_SUCCESS&&g==l;}
 static int wr(uint64_t a,const void*b,size_t l){return vm_write(mach_task_self(),a,(vm_address_t)b,(mach_msg_type_number_t)l)==KERN_SUCCESS;}
 
+#include "team_transfer.h"
+#include "player_signing.h"
+
+static int signing_allocate(size_t size, uint64_t *address) {
+    mach_vm_address_t memory = 0;
+    if (mach_vm_allocate(mach_task_self(), &memory, size, VM_FLAGS_ANYWHERE) != KERN_SUCCESS) return 0;
+    if (!transfer_pointer(memory)) {
+        mach_vm_deallocate(mach_task_self(), memory, size);
+        return 0;
+    }
+    *address = memory;
+    return 1;
+}
+
+static void signing_deallocate(uint64_t address, size_t size) {
+    mach_vm_deallocate(mach_task_self(), address, size);
+}
+
 struct game_profile {
     uint8_t uuid[16];
     uint64_t players;
     uint64_t staff;
     uint64_t clubs;
     uint64_t corporate;
+    uint64_t signing_date;
 };
 
 #include "core_profiles.h"
@@ -96,6 +116,34 @@ static int arr(uintptr_t base,uint64_t rva,uint64_t*b,uint64_t*e){
     *b = pair[0];
     *e = pair[1];
     return 1;
+}
+
+static int game_writable_data(uintptr_t base, uint64_t *start, size_t *size) {
+    const struct mach_header_64 *header = (const struct mach_header_64 *)base;
+    const unsigned char *cursor = (const unsigned char *)(header + 1);
+    const unsigned char *limit = cursor + header->sizeofcmds;
+    const struct segment_command_64 *data = NULL;
+    uint64_t text = 0;
+    int text_found = 0;
+    for (uint32_t i = 0; i < header->ncmds; ++i) {
+        if (limit - cursor < (ptrdiff_t)sizeof(struct load_command)) return 0;
+        const struct load_command *cmd = (const struct load_command *)cursor;
+        if (cmd->cmdsize < sizeof(*cmd) || cmd->cmdsize > limit - cursor) return 0;
+        if (cmd->cmd == LC_SEGMENT_64 && cmd->cmdsize >= sizeof(struct segment_command_64)) {
+            const struct segment_command_64 *segment = (const struct segment_command_64 *)cursor;
+            if (strncmp(segment->segname, "__TEXT", sizeof(segment->segname)) == 0) {
+                text = segment->vmaddr;
+                text_found = 1;
+            }
+            if (strncmp(segment->segname, "__DATA", sizeof(segment->segname)) == 0 &&
+                (segment->initprot & VM_PROT_WRITE)) data = segment;
+        }
+        cursor += cmd->cmdsize;
+    }
+    if (!text_found || !data || data->vmaddr < text || data->vmsize > 16 * 1024 * 1024) return 0;
+    *start = base + (data->vmaddr - text);
+    *size = (size_t)data->vmsize;
+    return *size > 0;
 }
 
 /* FM string = [u32 len][bytes] */
@@ -282,6 +330,37 @@ static void handle(int fd){
     if(strcmp(buf,"ARRAYS")==0) cmd_arrays(fd,base,profile);
     else if(strcmp(buf,"LIST")==0 || !strncmp(buf,"LIST ",5)) cmd_list(fd,buf+4,base,profile->players);
     else if(!strncmp(buf,"SCOUT ",6)) cmd_scout(fd,buf+6,base,profile->players);
+    else if(!strncmp(buf,"SIGN ",5) || !strncmp(buf,"SIGNCHECK ",10)){
+        int dry_run = buf[4] == 'C';
+        unsigned long long player, team;
+        unsigned int uid, wage, expiry;
+        uint64_t begin, end, data_start;
+        size_t data_size;
+        const char *reply;
+        if (sscanf(buf + (dry_run ? 10 : 5), "%llx %llx %u %u %u", &player, &team, &uid, &wage, &expiry) != 5 || !uid)
+            reply = "ERR args\n";
+        else if (!arr(base, profile->players, &begin, &end))
+            reply = "ERR no_save\n";
+        else if (!profile->signing_date || !game_writable_data(base, &data_start, &data_size))
+            reply = "ERR signing_build\n";
+        else
+            reply = sign_free_agent(player, uid, team, wage, expiry, base + profile->signing_date, data_start, data_size, dry_run);
+        sendall(fd, reply, strlen(reply));
+    }
+    else if(!strncmp(buf,"MOVE2 ",6) || !strncmp(buf,"RELEASE ",8)){
+        int release = buf[0] == 'R';
+        unsigned long long player, team;
+        unsigned int uid;
+        uint64_t begin, end;
+        const char *reply;
+        if (sscanf(buf + (release ? 8 : 6), "%llx %llx %u", &player, &team, &uid) != 3 || !uid)
+            reply = "ERR args\n";
+        else if (!arr(base, profile->players, &begin, &end))
+            reply = "ERR no_save\n";
+        else
+            reply = release ? release_team_player(player, uid, team) : move_team_player(player, uid, team);
+        sendall(fd, reply, strlen(reply));
+    }
     else if(strcmp(buf,"TEAMS")==0) cmd_team(fd,base,profile->players);
     else if(!strncmp(buf,"DUMP ",5) || !strncmp(buf,"PEEK ",5)) cmd_peek(fd,buf+5);
     else if(!strncmp(buf,"POKE ",5)){

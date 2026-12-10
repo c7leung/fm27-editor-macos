@@ -27,7 +27,8 @@ def write_profiles(header):
         arrays = ", ".join(f"{profile['arrays'][key]:#x}ULL" for key in ("players", "staff", "clubs"))
         override = profile.get("layout", {}).get("club_finance", {})
         corporate = override.get("corporate", club_finance["corporate"])
-        rows.append(f"    {{ {{ {uuid} }}, {arrays}, {corporate:#x}ULL }},")
+        signing_date = profile["current_date"] if path.name == "steam-26797085-macos-arm64.toml" else 0
+        rows.append(f"    {{ {{ {uuid} }}, {arrays}, {corporate:#x}ULL, {signing_date:#x}ULL }},")
     if not rows:
         raise SystemExit("No macOS build profiles were found.")
     header.write_text("static const struct game_profile profiles[] = {\n" + "\n".join(rows) + "\n};\n")

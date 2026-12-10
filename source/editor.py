@@ -2,6 +2,7 @@
 """FM27 Editor —— macOS 风格的本地编辑器"""
 import os
 import sys
+from datetime import date
 import tkinter as tk
 from tkinter import ttk, messagebox
 import threading, traceback
@@ -58,7 +59,7 @@ class App:
         self.sort_desc = True
         self.list_request = 0
         self.loading_player = None
-        root.title("FM27 Editor 1.2")
+        root.title("FM27 Editor 1.3")
         root.geometry("1280x840")
         root.minsize(1160, 620)
         root.configure(bg=BG)
@@ -415,7 +416,8 @@ class App:
                          relief="flat", highlightthickness=1,
                          highlightbackground="#d2d2d7", highlightcolor=ACC2,
                          font=("Menlo", 12), justify="right")
-            e.insert(0, str(val))
+            if val is not None:
+                e.insert(0, str(val))
             e.grid(row=0, column=1, sticky="w", ipady=2)
             def apply():
                 try: v = int(float(e.get().replace(",","").replace("£","")))
@@ -428,7 +430,7 @@ class App:
                 r2 = fmapi.set_club_field(team_ptr, key, v)
                 self.status.config(text=f"{'✅' if r2 else '❌'} {label} → {v:,}")
             self._button(r, text=tr("应用"), command=apply, width=5).grid(row=0, column=2, sticky="w", padx=6)
-            if key:
+            if key and not hint:
                 _rg = fmapi.field_range(key)
                 if _rg: hint = f"({_rg[0]}~{_rg[1]})"
             if hint:
@@ -444,7 +446,9 @@ class App:
                        ("next_season_wage_budget","下季工资预算"),
                        ("wage_budget","当前工资支出")]:
             if k in info:
-                row(b, lbl, k, info[k], fmt_money(info[k]))
+                value = info[k]
+                hint = tr("未设定 · 可输入金额") if k == "next_season_wage_budget" and value is None else ""
+                row(b, lbl, k, value, hint)
         if "ticket_price" in info:
             row(b, "票价", None, fmt_money(info["ticket_price"]))
         b = sec("设施", "设施评分（1–20）")
@@ -758,8 +762,15 @@ class App:
         actions.pack(anchor="w", pady=(8, 0))
         self._button(actions, text=tr("详细属性"),
                      command=lambda: self.open_attributes(d)).pack(side="left")
-        self._button(actions, text=tr("转会此球员…"),
-                     command=lambda: self.do_transfer(d["ptr"])).pack(side="left", padx=(8, 0))
+        if d.get("team") == 0 and d.get("contract") == 0:
+            self._button(actions, text=tr("签入自由球员…"),
+                         command=lambda: self.do_sign(d)).pack(side="left", padx=(8, 0))
+        else:
+            self._button(actions, text=tr("转会此球员…"),
+                         command=lambda: self.do_transfer(d["ptr"])).pack(side="left", padx=(8, 0))
+        if d.get("contract") and d.get("team") in self._managed_teams:
+            self._button(actions, text=tr("释放为自由身…"),
+                         command=lambda: self.do_release(d)).pack(side="left", padx=(8, 0))
 
         # 能力
         c = self.card(tr("能力"))
@@ -969,6 +980,14 @@ class App:
         if row is None:
             messagebox.showinfo(tr("提示"), tr("请先选择一名球员"))
             return
+        if self.sel and self.sel["ptr"] == ptr and self.sel.get("contract") == 0:
+            try:
+                contract = fmapi.get_field(ptr, "player", "contract", 8)
+            except OSError:
+                contract = None
+            if contract == 0:
+                messagebox.showinfo(tr("提示"), tr("{name} 没有合同。请在 Football Manager 中向他提供合同。", name=row["name"]))
+                return
         TeamPickDialog(self.root, self, [row])
 
     def do_transfer_visible(self):
@@ -978,18 +997,93 @@ class App:
             messagebox.showinfo(tr("提示"), tr("当前列表为空")); return
         TeamPickDialog(self.root, self, rows, bulk=True)
 
+    def do_sign(self, player):
+        try:
+            today = fmapi.signing_game_date()
+            gender = fmapi.get_field(player["ptr"], "player", "gender", 1)
+        except (fmapi.TransferError, OSError) as error:
+            messagebox.showinfo(tr("签入自由球员…"), str(error), parent=self.root)
+            return
+        if gender is None:
+            messagebox.showinfo(tr("签入自由球员…"), tr("无法核对球员资料"), parent=self.root)
+            return
+        TeamPickDialog(self.root, self, [player], signing=(today, bool(gender & 0x10)))
+
+    def _sign_player(self, player, team, wage, expires):
+        identity = self._save_identity
+
+        def done(ok, error):
+            if ok:
+                if identity == self._save_identity:
+                    self.show_player(team, player["ptr"])
+                self.set_status(tr("已签入 {name} 并加入一线队", name=player["name"]))
+            else:
+                messagebox.showinfo(tr("签入自由球员…"), error or tr("签约未完成"), parent=self.root)
+
+        def job():
+            try:
+                profile = fmapi.arrays()
+                if not profile or fmapi.save_identity(profile) != identity:
+                    raise fmapi.TransferError("存档已切换，请重新发起签约")
+                signed = fmapi.sign_free_agent(player["ptr"], team, expected_uid=player["uid"], wage=wage, expires=expires)
+                self.root.after(0, done, signed, None)
+            except (fmapi.TransferError, OSError) as error:
+                self.root.after(0, done, False, str(error))
+
+        threading.Thread(target=job, daemon=True).start()
+
+    def do_release(self, player):
+        if not self._confirm(tr("解除 {name} 的合同并将其移出俱乐部名单？", name=player["name"])):
+            return
+
+        def done(ok, reason):
+            if ok:
+                self.reload(self.team)
+                self.set_status(tr("已释放 {name} 为自由身", name=player["name"]))
+            else:
+                messagebox.showinfo(tr("释放为自由身…"), reason or tr("解约未完成"), parent=self.root)
+
+        def job():
+            try:
+                ok = fmapi.release_player(player["ptr"], expected_uid=player["uid"])
+                self.root.after(0, done, ok, None)
+            except (fmapi.TransferError, OSError) as error:
+                self.root.after(0, done, False, str(error))
+
+        threading.Thread(target=job, daemon=True).start()
+
     def _batch_transfer(self, rows, team_ptr, team_name):
         self.set_status(tr("转会到 {name} 执行中…", name=team_name))
+
+        def done(ok, fail, skipped, reason):
+            summary = tr("转会完成：成功 {ok}，失败 {fail}", ok=ok, fail=fail)
+            if skipped:
+                summary += " · " + tr("未尝试 {count}", count=skipped)
+            self.set_status(summary)
+            if reason:
+                messagebox.showinfo(tr("确认转会"), f"{summary}\n\n{reason}", parent=self.root)
+            self.reload(self.team)
+
         def job():
-            ok = 0; fail = 0
+            ok = fail = 0
+            reason = None
             for r in rows:
                 try:
-                    if fmapi.transfer_player(r["ptr"], team_ptr, expected_uid=r["uid"]): ok += 1
-                    else: fail += 1
-                except Exception:
+                    if fmapi.transfer_player(r["ptr"], team_ptr, expected_uid=r["uid"]):
+                        ok += 1
+                    else:
+                        fail += 1
+                except fmapi.TransferError as error:
                     fail += 1
-            self.set_status(tr("转会完成：成功 {ok}，失败 {fail}", ok=ok, fail=fail))
-            self.reload(self.team)
+                    if error.stop_batch:
+                        reason = str(error)
+                        break
+                    reason = reason or str(error)
+                except OSError:
+                    fail += 1
+                    reason = tr("游戏连接中断，请先核对两队名单再重试")
+                    break
+            self.root.after(0, done, ok, fail, len(rows) - ok - fail, reason)
         threading.Thread(target=job, daemon=True).start()
 
     def _batch(self, kind):
@@ -1031,14 +1125,17 @@ def _wheel_sync(entry, delta):
 class TeamPickDialog:
     """Select a destination for the players listed in the transfer request."""
 
-    def __init__(self, parent, app, rows, *, bulk=False):
+    def __init__(self, parent, app, rows, *, bulk=False, signing=None):
         self.app = app
         self.rows = tuple(rows)
         self.bulk = bulk
+        self.signing = signing
         self.all = []
         self._iid_map = {}
         self.w = tk.Toplevel(parent)
-        if bulk:
+        if signing:
+            title = tr("签入自由球员 · {name}", name=rows[0]["name"])
+        elif bulk:
             title = tr("批量转会 {count} 名可见球员", count=len(rows))
         else:
             title = tr("转会 {player}（UID {uid}）", player=rows[0]["name"], uid=rows[0]["uid"])
@@ -1074,22 +1171,45 @@ class TeamPickDialog:
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
-        self.tree.bind("<Double-1>", lambda e: self._ok())
+        if not self.signing:
+            self.tree.bind("<Double-1>", lambda e: self._ok())
+
+        if self.signing:
+            today, _ = self.signing
+            end_year = today.year + ((today.month, today.day) >= (6, 30))
+            terms = ttk.Frame(self.w, padding=(12, 10))
+            terms.pack(fill="x")
+            ttk.Label(terms, text=tr("周薪 (£)")).grid(row=0, column=0, sticky="w", padx=(0, 8))
+            self.wage = ttk.Entry(terms, width=10)
+            self.wage.grid(row=0, column=1, padx=(0, 12))
+            ttk.Label(terms, text=tr("到期日（YYYY-MM-DD）")).grid(row=0, column=2, sticky="w", padx=(0, 8))
+            self.expires = ttk.Entry(terms, width=13)
+            self.expires.grid(row=0, column=3)
+            self.expires.insert(0, date(end_year, 6, 30).isoformat())
+            ttk.Label(terms, text=tr("金额按英镑每周填写。请在游戏暂停时操作。")).grid(
+                row=1, column=0, columnspan=4, sticky="w", pady=(5, 0))
 
         bot = tk.Frame(self.w, bg=PANEL); bot.pack(fill="x", padx=12, pady=10)
         tk.Button(bot, text=tr("取消"), command=self.w.destroy, relief="flat",
                   bg="#e5e5ea", fg=TXT, font=(".AppleSystemUIFont", 12),
                   padx=18, pady=4, bd=0).pack(side="right", padx=(6, 0))
-        tk.Button(bot, text=tr("确认转会"), command=self._ok, relief="flat",
+        tk.Button(bot, text=tr("确认签约" if self.signing else "确认转会"), command=self._ok, relief="flat",
                   bg=ACC, fg="#ffffff", font=(".AppleSystemUIFont", 12, "bold"),
                   padx=18, pady=4, bd=0).pack(side="right")
 
         self.w.grab_set()
         self._load()
+        if self.signing:
+            managed = next(iter(self.app._managed_teams), None)
+            for iid, (_, team) in self._iid_map.items():
+                if team == managed:
+                    self.tree.selection_set(iid)
+                    self.tree.see(iid)
+                    break
 
     def _load(self):
         try:
-            raw = fmapi.build_team_list()
+            raw = self.app._opts if self.signing else fmapi.build_team_list()
         except Exception:
             raw = []
         seen, items = set(), []
@@ -1098,7 +1218,7 @@ class TeamPickDialog:
                 ptr, name, women, rep = t[0], t[1], t[3], t[4]
             except Exception:
                 continue
-            if women:
+            if women != (self.signing[1] if self.signing else False):
                 continue
             k = (name.lower(), ptr)
             if k in seen:
@@ -1112,7 +1232,8 @@ class TeamPickDialog:
     def _fill(self, items):
         self.tree.delete(*self.tree.get_children())
         self._iid_map = {}
-        top = sorted(items, key=lambda x: -x[2])[:800]
+        managed = set(self.app._managed_teams) if self.signing else set()
+        top = sorted(items, key=lambda x: (x[1] not in managed, -x[2]))[:800]
         top.sort(key=lambda x: x[0].lower())
         for name, ptr, rep in top:
             iid = self.tree.insert("", "end", values=(name, f"{rep:,}"))
@@ -1137,6 +1258,8 @@ class TeamPickDialog:
         name, ptr = self._iid_map.get(sel[0], (None, None))
         if not ptr:
             return
+        if self.signing:
+            return self._confirm_signing(name, ptr)
         if self.bulk:
             message = tr("把列表里可见的 {count} 名球员批量转会到「{name}」？",
                          count=len(self.rows), name=name)
@@ -1149,6 +1272,27 @@ class TeamPickDialog:
             return
         self.w.destroy()
         self.app._batch_transfer(self.rows, ptr, name)
+
+    def _confirm_signing(self, name, team):
+        today, _ = self.signing
+        try:
+            wage_text = self.wage.get().strip().replace(",", "")
+            if not wage_text.isascii() or not wage_text.isdecimal() or len(wage_text) > 7:
+                raise ValueError
+            wage = int(wage_text)
+            expires_text = self.expires.get().strip()
+            expires = date.fromisoformat(expires_text)
+            if not 0 <= wage <= 1_000_000 or not today < expires <= date(2200, 12, 31) or expires.isoformat() != expires_text:
+                raise ValueError
+        except ValueError:
+            messagebox.showinfo(tr("签入自由球员…"), tr("请输入有效周薪和日期（YYYY-MM-DD），到期日须晚于存档中的今天。"), parent=self.w)
+            return
+        player = self.rows[0]
+        message = tr("将 {player} 签入 {team} 一线队，周薪 £{wage:,}，合同到期日 {expires}？",
+                     player=player["name"], team=name, wage=wage, expires=expires.isoformat())
+        if messagebox.askyesno(tr("确认签约"), message + "\n\n" + tr(SAVE_NOTICE), default=messagebox.NO, parent=self.w):
+            self.w.destroy()
+            self.app._sign_player(player, team, wage, expires)
 
 
 def main():

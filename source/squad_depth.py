@@ -1,5 +1,7 @@
 """Read-only recommendations based on the positions stored in both tactic phases."""
 
+from statistics import median
+
 from fmapi import POSITION_KEYS
 
 
@@ -48,6 +50,15 @@ def asking_cost(player):
     if player["free"]:
         return 0
     return next((player[key] for key in ("asking_price", "value") if player[key] > 0), None)
+
+
+def recruitment_limits(roster, team_reputation):
+    """Use the club's first-team level to give ambitious targets some room."""
+    strongest = sorted((player["ca"] for player in roster), reverse=True)[:11]
+    ca_limit = min(200, int(median(strongest)) + 18) if len(strongest) >= 5 else 200
+    reputation_limit = (team_reputation + max(650, team_reputation // 5)
+                        if team_reputation and team_reputation <= 10_000 else None)
+    return ca_limit, reputation_limit
 
 
 def _maximum_assignment(weights):
