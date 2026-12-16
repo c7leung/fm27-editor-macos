@@ -12,7 +12,7 @@
 
 A lightweight real-time editor for Football Manager 27 on Apple silicon Macs, with Simplified Chinese and English interfaces. Download the prebuilt zip, unzip it, and open the app. You do not need to build it yourself or install Python. It focuses on everyday player and club edits, not deep editing of nations, competitions, or complex transfer clauses, so there is less risk of accidental changes.
 
-- **下载 / 下載 / Download** · [FM27-Editor-1.3-macOS-arm64.zip](FM27-Editor-1.3-macOS-arm64.zip)
+- **下载 / 下載 / Download** · [FM27-Editor-1.4-macOS-arm64.zip](FM27-Editor-1.4-macOS-arm64.zip)
 - **更新日志 / 更新日誌 / Changelog** · [CHANGELOG.md](CHANGELOG.md)
 - **许可 / 許可 / License** · 开源，采用 [GPL-3.0-or-later](LICENSE) / 開源，採用 [GPL-3.0-or-later](LICENSE)
 - **兼容 / 相容 / Compatibility** · Apple 芯片 Mac；仅 Steam 桌面版 FM27。支持 Steam 默认库、自定义库和手动选择安装位置。目前内置 **27.0.1**（Steam 构建 `26385295`）、**27.1.1**（`26797085`）和 **27.2.0**（`27154886`，游戏版本 27.2.0.2531741）的 arm64 配置。阵容深度、签入自由球员和释放自由身适用于 **27.1.1** 和 **27.2.0**。
@@ -78,7 +78,7 @@ FM27 Editor 面向想快速修改球员 CA／PA、伤病、体能与士气、合
 
 ### 下载与使用
 
-1. 下载 [`FM27-Editor-1.3-macOS-arm64.zip`](FM27-Editor-1.3-macOS-arm64.zip)，解压后得到 `FM27 Editor.app`。这个包已自带 Python 和 Tk。
+1. 下载 [`FM27-Editor-1.4-macOS-arm64.zip`](FM27-Editor-1.4-macOS-arm64.zip)，解压后得到 `FM27 Editor.app`。这个包已自带 Python 和 Tk。
 2. 先为单人存档留一份备份。
 3. 如果 FM27 已经在运行，请在游戏内正常退出。
 4. 打开 `FM27 Editor.app`，由编辑器启动游戏。如果无法自动找到 FM27，会提示选择 Steam 安装的应用程序，通常是游戏文件夹里的 `fm.app`，并记住这次选择。
@@ -183,7 +183,7 @@ FM27 Editor 面向想快速修改球員 CA／PA、傷病、體能與士氣、合
 
 ### 下載與使用
 
-1. 下載 [`FM27-Editor-1.3-macOS-arm64.zip`](FM27-Editor-1.3-macOS-arm64.zip)，解壓後得到 `FM27 Editor.app`。這個壓縮包已內建 Python 和 Tk。
+1. 下載 [`FM27-Editor-1.4-macOS-arm64.zip`](FM27-Editor-1.4-macOS-arm64.zip)，解壓後得到 `FM27 Editor.app`。這個壓縮包已內建 Python 和 Tk。
 2. 先為單人存檔留一份備份。
 3. 如果 FM27 已經在運行，請在遊戲內正常退出。
 4. 打開 `FM27 Editor.app`，由編輯器啟動遊戲。如果無法自動找到 FM27，會提示選擇 Steam 安裝的應用程式，通常是遊戲資料夾裡的 `fm.app`，並記住這次選擇。
@@ -286,7 +286,7 @@ After you set a tactic in FM, or download a tactic and apply it in-game, leave t
 
 ### Download and use
 
-1. Download [`FM27-Editor-1.3-macOS-arm64.zip`](FM27-Editor-1.3-macOS-arm64.zip) and unzip it to get `FM27 Editor.app`. The package already includes Python and Tk.
+1. Download [`FM27-Editor-1.4-macOS-arm64.zip`](FM27-Editor-1.4-macOS-arm64.zip) and unzip it to get `FM27 Editor.app`. The package already includes Python and Tk.
 2. Back up your single-player save first.
 3. If FM27 is already running, quit it normally from inside the game.
 4. Open `FM27 Editor.app` and let it launch the game. If the editor cannot find FM27 automatically, you will be asked to select the Steam-installed app, usually `fm.app` in the game folder. The editor remembers your selection.
