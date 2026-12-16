@@ -116,3 +116,78 @@ def depth_chart(slots, roster):
     return [(players[first] if first is not None else None,
              players[backup] if backup is not None else None, sum(score > 0 for score in row))
             for first, backup, row in zip(assigned[:count], assigned[count:], scores)]
+
+
+# Match-day bench: nine substitutes, the size most competitions allow to be named since 2022.
+BENCH_SIZE = 9
+
+
+def _available(roster):
+    return list({player["uid"]: player for player in roster if not player.get("injury_n")}.values())
+
+
+def best_slot_fit(player, slots):
+    """Best fit score of a player across the tactic slots, with the slot it came from."""
+    best, best_slot = 0, None
+    for slot in slots:
+        score = fit(player, slot, position_ratings(player, slot))
+        if score > best:
+            best, best_slot = score, slot
+    return best, best_slot
+
+
+def _is_goalkeeper(player):
+    positions = player.get("positions") or ()
+    return len(positions) == len(POSITION_INDEX) and positions[POSITION_INDEX["GK"]] >= MIN_POSITION
+
+
+def lineup_suggestion(slots, roster, depth=None, bench_size=BENCH_SIZE):
+    """Read-only starting XI, bench and rotation XI derived from the existing depth chart.
+
+    Each entry is (slot, player, score); slot is None when a player is not tied to one slot.
+    """
+    if depth is None:
+        depth = depth_chart(slots, roster)
+    players = _available(roster)
+
+    starters = []
+    for slot, (first, _backup, _count) in zip(slots, depth):
+        score = fit(first, slot, position_ratings(first, slot)) if first else 0
+        starters.append((slot, first, score))
+    starter_ids = {first["uid"] for _slot, first, _score in starters if first}
+
+    # Bench: the assigned backups in slot order, then the best remaining squad players.
+    bench, seen = [], set(starter_ids)
+    for slot, (_first, backup, _count) in zip(slots, depth):
+        if backup and backup["uid"] not in seen and not backup.get("injury_n"):
+            seen.add(backup["uid"])
+            bench.append((slot, backup, fit(backup, slot, position_ratings(backup, slot)), "backup"))
+    rest = []
+    for player in players:
+        if player["uid"] not in seen:
+            score, slot = best_slot_fit(player, slots)
+            rest.append((slot, player, score, "squad"))
+    rest.sort(key=lambda row: (-row[2], -row[1]["ca"], row[1]["uid"]))
+    bench = (bench + rest)[:bench_size]
+
+    # Keep a goalkeeper on the bench when one is available and none was picked.
+    if not any(_is_goalkeeper(row[1]) for row in bench):
+        keepers = [row for row in bench + rest if _is_goalkeeper(row[1]) and row[1]["uid"] not in starter_ids]
+        keepers = list({row[1]["uid"]: row for row in keepers}.values())
+        if keepers and bench:
+            keeper = max(keepers, key=lambda row: (row[2], row[1]["ca"]))
+            if keeper not in bench:
+                outfield = [i for i, row in enumerate(bench) if not _is_goalkeeper(row[1])]
+                if outfield:
+                    drop = min(outfield, key=lambda i: (bench[i][3] == "backup", bench[i][2], -i))
+                    bench[drop] = keeper
+
+    # Rotation: the depth chart's starters among everyone outside the starting XI.
+    pool = [player for player in players if player["uid"] not in starter_ids]
+    rotation = []
+    for slot, (first, _backup, _count) in zip(slots, depth_chart(slots, pool)):
+        score = fit(first, slot, position_ratings(first, slot)) if first else 0
+        rotation.append((slot, first, score))
+    rotation_ids = {first["uid"] for _slot, first, _score in rotation if first}
+    rested = [first for _slot, first, _score in starters if first and first["uid"] not in rotation_ids]
+    return {"starters": starters, "bench": bench, "rotation": rotation, "rested": rested}

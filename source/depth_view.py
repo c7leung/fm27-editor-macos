@@ -6,7 +6,8 @@ from tkinter import ttk
 
 import fmapi
 from localization import tr
-from squad_depth import MIN_POSITION, asking_cost, depth_chart, fit, position_ratings, recruitment_limits
+from squad_depth import (BENCH_SIZE, MIN_POSITION, asking_cost, depth_chart, fit, lineup_suggestion,
+                         position_ratings, recruitment_limits)
 
 
 def _position_label(placement):
@@ -27,7 +28,14 @@ class DepthView(tk.Toplevel):
         self.geometry("970x680")
         self.minsize(790, 600)
 
-        toolbar = ttk.Frame(self, padding=(12, 10))
+        self.notebook = ttk.Notebook(self)
+        self.notebook.pack(fill="both", expand=True)
+        depth_tab = ttk.Frame(self.notebook)
+        lineup_tab = ttk.Frame(self.notebook)
+        self.notebook.add(depth_tab, text=tr("阵容深度"))
+        self.notebook.add(lineup_tab, text=tr("首发 / 替补 / 轮换"))
+
+        toolbar = ttk.Frame(depth_tab, padding=(12, 10))
         toolbar.pack(fill="x")
         self.heading = ttk.Label(toolbar, text=tr("当前战术"))
         self.heading.pack(side="left")
@@ -36,11 +44,11 @@ class DepthView(tk.Toplevel):
 
         self.depth = self._table(
             (("with", "有球", 100), ("without", "无球", 100), ("first", "建议首发", 220),
-             ("backup", "建议替补", 220), ("options", "可用人选", 90), ("gap", "深度", 100)), 11)
+             ("backup", "建议替补", 220), ("options", "可用人选", 90), ("gap", "深度", 100)), 11, parent=depth_tab)
         self.depth.tag_configure("gap", foreground="#a33932")
         self.depth.bind("<<TreeviewSelect>>", self._slot_changed)
 
-        filters = ttk.Frame(self, padding=(12, 10))
+        filters = ttk.Frame(depth_tab, padding=(12, 10))
         filters.pack(fill="x")
         ttk.Label(filters, text=tr("最高转会费参考 (£)")).pack(side="left", padx=(0, 4))
         self.max_fee = ttk.Entry(filters, width=12)
@@ -54,20 +62,60 @@ class DepthView(tk.Toplevel):
         self.search = ttk.Button(filters, text=tr("为所选位置找人"), command=self._search, state="disabled")
         self.search.pack(side="right", padx=(0, 8))
 
-        self.status = ttk.Label(self, padding=(12, 9), wraplength=740)
+        self.status = ttk.Label(depth_tab, padding=(12, 9), wraplength=740)
         self.status.pack(side="bottom", fill="x")
 
         self.results = self._table(
             (("name", "球员", 180), ("club", "俱乐部", 160), ("ratings", "有球 / 无球熟练度", 120),
              ("physical", "速度 / 加速 / 耐力", 125), ("fit", "适配分", 70), ("fee", "转会费参考", 110)), 3,
-            expand=True)
+            expand=True, parent=depth_tab)
         self.results.bind("<Double-1>", self._open_candidate)
         self.results.bind("<<TreeviewSelect>>", self._candidate_selection_changed)
         self.results.bind("<Command-c>", self._copy_candidate_name)
+        self._build_lineup_tab(lineup_tab)
         self._refresh()
 
-    def _table(self, columns, height, expand=False):
-        frame = ttk.Frame(self, padding=(12, 0))
+    def _build_lineup_tab(self, tab):
+        top = ttk.Frame(tab, padding=(12, 10))
+        top.pack(fill="x")
+        self.lineup_heading = ttk.Label(top, text=tr("当前战术"))
+        self.lineup_heading.pack(side="left")
+        ttk.Button(top, text=tr("读取当前战术"), command=self._refresh).pack(side="right")
+
+        columns = ttk.Frame(tab, padding=(12, 0))
+        columns.pack(fill="both", expand=True)
+        columns.columnconfigure((0, 1), weight=1, uniform="lineup")
+        columns.rowconfigure((1, 3), weight=1)
+        player_columns = (("pos", "位置", 104), ("name", "球员", 160), ("fit", "适配分", 58),
+                          ("cond", "体能", 54), ("sharp", "锐度", 58))
+        self.starters = self._lineup_table(columns, 0, 0, "建议首发（首发 11 人）", player_columns)
+        self.rotation = self._lineup_table(columns, 0, 1, "轮换首发", player_columns)
+        self.bench = self._lineup_table(
+            columns, 2, 0, "替补席",
+            (("pos", "位置", 110), ("name", "球员", 200), ("fit", "适配分", 60),
+             ("cond", "体能", 56), ("sharp", "锐度", 60), ("source", "来源", 100)), columnspan=2)
+
+        self.rested = ttk.Label(tab, padding=(12, 6), wraplength=920, justify="left")
+        self.rested.pack(fill="x")
+        ttk.Label(tab, padding=(12, 4), wraplength=920, justify="left", foreground="#555555",
+                  text=tr("仅在编辑器中显示的建议，不会写入游戏的首发或替补名单。按位置熟练度、关键属性和 CA 计算；"
+                          "伤员不列入。体能和锐度仅供参考，不参与排序；未计入停赛和近期表现。")).pack(fill="x")
+
+    def _lineup_table(self, parent, row, column, title, columns, columnspan=1):
+        ttk.Label(parent, text=tr(title), padding=(4, 2)).grid(row=row, column=column, columnspan=columnspan,
+                                                             sticky="w")
+        frame = ttk.Frame(parent, padding=(2, 0))
+        frame.grid(row=row + 1, column=column, columnspan=columnspan, sticky="nsew")
+        table = ttk.Treeview(frame, columns=[key for key, _, _ in columns], show="headings",
+                             selectmode="browse", height=11)
+        for key, label, width in columns:
+            table.heading(key, text=tr(label))
+            table.column(key, width=width, minwidth=40, stretch=key == "name", anchor="w")
+        table.pack(fill="both", expand=True)
+        return table
+
+    def _table(self, columns, height, expand=False, parent=None):
+        frame = ttk.Frame(self if parent is None else parent, padding=(12, 0))
         frame.pack(fill="both", expand=expand)
         table = ttk.Treeview(frame, columns=[key for key, _, _ in columns], show="headings",
                              selectmode="browse", height=height)
@@ -136,6 +184,10 @@ class DepthView(tk.Toplevel):
         self.tactic = None
         self.depth.delete(*self.depth.get_children())
         self._clear_results()
+        for table in (self.starters, self.bench, self.rotation):
+            table.delete(*table.get_children())
+        self.rested.config(text="")
+        self.lineup_heading.config(text=tr("当前战术"))
         self.heading.config(text=tr("当前战术"))
         self._run("正在读取战术和一线队…", self._load_depth, self._show_depth)
 
@@ -154,12 +206,14 @@ class DepthView(tk.Toplevel):
                 roster.append(player)
         if len(roster) != len(rows) or fmapi.current_tactic(profile, self.team) != tactic:
             raise RuntimeError(tr("阵容或战术在读取时发生变化，请刷新"))
-        return tactic, depth_chart(tactic[1], roster), len(roster)
+        depth = depth_chart(tactic[1], roster)
+        return tactic, depth, len(roster), lineup_suggestion(tactic[1], roster, depth), roster
 
     def _show_depth(self, data):
-        self.tactic, depth, size = data
+        self.tactic, depth, size, lineup, roster = data
         number, slots = self.tactic
         self.heading.config(text=tr("当前战术 · 第 {number} 套", number=number))
+        self._show_lineup(slots, lineup, roster)
         for index, (slot, (first, backup, count)) in enumerate(zip(slots, depth)):
             gap = "缺首发" if first is None else "缺专职替补" if backup is None else "两人覆盖"
             self.depth.insert("", "end", iid=str(index), tags=("gap",) if not backup else (), values=(
@@ -170,6 +224,37 @@ class DepthView(tk.Toplevel):
             uncovered = next((idx for idx, (_, backup, _) in enumerate(depth) if backup is None), 0)
         self.depth.selection_set(str(uncovered))
         self.status.config(text=tr("已分析 {count} 人。首发和替补不重复，伤员未列入分配。", count=size))
+
+    def _show_lineup(self, slots, lineup, roster):
+        number = self.tactic[0]
+        self.lineup_heading.config(text=tr("当前战术 · 第 {number} 套", number=number))
+        for table in (self.starters, self.bench, self.rotation):
+            table.delete(*table.get_children())
+
+        def condition(player):
+            cond, sharp = player.get("cond"), player.get("sharp")
+            return ("—" if cond is None else f"{cond / 100:.0f}%",
+                    "—" if sharp is None else f"{sharp / 100:.0f}%")
+
+        def slot_text(slot):
+            if slot is None:
+                return "—"
+            with_ball, without_ball = map(_position_label, slot)
+            return with_ball if with_ball == without_ball else f"{with_ball} → {without_ball}"
+
+        for table, rows in ((self.starters, lineup["starters"]), (self.rotation, lineup["rotation"])):
+            for index, (slot, player, score) in enumerate(rows):
+                table.insert("", "end", iid=str(index), values=(
+                    slot_text(slot), player["name"] if player else "—", score if player else "—",
+                    *(condition(player) if player else ("—", "—"))))
+        sources = {"backup": tr("建议替补"), "squad": tr("其他球员")}
+        for index, (slot, player, score, source) in enumerate(lineup["bench"]):
+            self.bench.insert("", "end", iid=str(index), values=(
+                slot_text(slot), player["name"], score or "—", *condition(player), sources[source]))
+        rested = "、".join(player["name"] for player in lineup["rested"]) or "—"
+        injured = len({player["uid"] for player in roster if player.get("injury_n")})
+        self.rested.config(text=tr("替补席 {bench} / {size} 人 · 伤员 {injured} 人未列入 · 轮换时休息的建议首发：{rested}",
+                                   bench=len(lineup["bench"]), size=BENCH_SIZE, injured=injured, rested=rested))
 
     def _search(self):
         selected = self.depth.selection()

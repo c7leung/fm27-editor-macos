@@ -59,7 +59,7 @@ class App:
         self.sort_desc = True
         self.list_request = 0
         self.loading_player = None
-        root.title("FM27 Editor 1.3")
+        root.title("FM27 Editor 1.4")
         root.geometry("1280x840")
         root.minsize(1160, 620)
         root.configure(bg=BG)

@@ -296,4 +296,20 @@ ENGLISH = {
     "把 {player}（UID {uid}）转会到「{name}」？": "Transfer {player} (UID {uid}) to {name}?",
     "把列表里可见的 {count} 名球员批量转会到「{name}」？":
         "Transfer all {count} players visible in the list to {name}?",
+    "首发 / 替补 / 轮换": "Starting XI / Subs / Rotation",
+    "建议首发（首发 11 人）": "Suggested Starting XI",
+    "替补席": "Substitutes",
+    "轮换首发": "Rotation XI",
+    "位置": "Position",
+    "球员": "Player",
+    "体能": "Fitness",
+    "其他球员": "Other Squad Player",
+    "仅在编辑器中显示的建议，不会写入游戏的首发或替补名单。按位置熟练度、关键属性和 CA 计算；"
+    "伤员不列入。体能和锐度仅供参考，不参与排序；未计入停赛和近期表现。":
+        "Suggestions shown in the editor only; the in-game starting XI and bench are not changed. "
+        "Based on positional familiarity, key attributes and CA. Injured players are left out. "
+        "Fitness and sharpness are shown for reference only and do not affect the picks; "
+        "suspensions and recent form are not included.",
+    "替补席 {bench} / {size} 人 · 伤员 {injured} 人未列入 · 轮换时休息的建议首发：{rested}":
+        "Bench {bench} / {size} · Injured players left out: {injured} · Suggested starters rested in the rotation: {rested}",
 }

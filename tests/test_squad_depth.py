@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 
 import fmapi
 from depth_view import DepthView
-from squad_depth import _maximum_assignment, depth_chart, position_ratings, recruitment_limits
+from squad_depth import _maximum_assignment, best_slot_fit, depth_chart, fit, position_ratings, recruitment_limits
 
 
 def tactic_record():
@@ -219,6 +219,120 @@ class SquadDepthTests(unittest.TestCase):
         self.assertEqual(position_ratings(one_phase, slots[0]), (18, 1))
         result = depth_chart(slots, [versatile, striker, injured, one_phase])
         self.assertEqual(result, [(striker, None, 2), (versatile, None, 1)])
+
+
+FORMATION = tuple(((place, ""), (place, "")) for place in
+                  ("GK", "DR", "DC", "DC", "DL", "DM", "MC", "MC", "AMR", "AML", "ST"))
+
+
+def squad_player(uid, roles, ca=100, injured=False, familiarity=18):
+    return {"uid": uid, "name": f"P{uid}", "injury_n": int(injured), "ca": ca,
+            "cond": 9000, "sharp": 8000,
+            "positions": [familiarity if place in roles else 1 for place in fmapi.POSITION_KEYS],
+            "attributes": dict.fromkeys(fmapi.LAY["player"]["attributes"], 10)}
+
+
+def full_squad():
+    roles = ("GK", "DR", "DC", "DL", "DM", "MC", "AMR", "AML", "ST")
+    squad = [squad_player(i + 1, (role,), ca=120 - i) for i, role in enumerate(roles)]
+    squad += [squad_player(20, ("DC",)), squad_player(21, ("MC",))]  # cover the doubled slots
+    # Second-choice players for every role, then a few weak squad players.
+    squad += [squad_player(40 + i, (role,), ca=90 - i) for i, role in enumerate(roles)]
+    squad += [squad_player(60 + i, (role,), ca=70 - i) for i, role in enumerate(roles)]
+    squad += [squad_player(80, ("ST",), ca=40, familiarity=13), squad_player(81, ("DC",), ca=30, injured=True),
+              squad_player(82, ("GK",), ca=60, injured=True)]
+    return squad
+
+
+class LineupSuggestionTests(unittest.TestCase):
+    def ids(self, rows, index=1):
+        return [row[index]["uid"] for row in rows if row[index]]
+
+    def test_starting_xi_matches_depth_chart_starters_in_slot_order(self):
+        from squad_depth import lineup_suggestion
+        squad = full_squad()
+        depth = depth_chart(FORMATION, squad)
+        lineup = lineup_suggestion(FORMATION, squad, depth)
+        self.assertEqual(len(lineup["starters"]), 11)
+        self.assertEqual([row[1] for row in lineup["starters"]], [first for first, _, _ in depth])
+        self.assertEqual([row[0] for row in lineup["starters"]], list(FORMATION))
+        for slot, player, score in lineup["starters"]:
+            self.assertEqual(score, fit(player, slot, position_ratings(player, slot)))
+
+    def test_bench_lists_assigned_backups_first_and_fills_to_bench_size(self):
+        from squad_depth import BENCH_SIZE, lineup_suggestion
+        squad = full_squad()
+        depth = depth_chart(FORMATION, squad)
+        lineup = lineup_suggestion(FORMATION, squad, depth)
+        backups = []
+        for _, backup, _ in depth:
+            if backup and backup["uid"] not in backups:
+                backups.append(backup["uid"])
+        self.assertTrue(backups)
+        bench = self.ids(lineup["bench"])
+        self.assertEqual(len(bench), BENCH_SIZE)
+        leading = min(len(backups), BENCH_SIZE)
+        self.assertEqual(bench[:leading], backups[:leading])
+        self.assertEqual(len(set(bench)), len(bench))
+        self.assertFalse(set(bench) & set(self.ids(lineup["starters"])))
+        self.assertTrue(all(row[3] == "backup" for row in lineup["bench"][:leading]))
+        # Filler players are the best remaining ones by their best fit.
+        fillers = [row[2] for row in lineup["bench"][leading:]]
+        self.assertEqual(fillers, sorted(fillers, reverse=True))
+        chosen = set(bench) | set(self.ids(lineup["starters"]))
+        leftover = [best_slot_fit(p, FORMATION)[0] for p in squad
+                    if p["uid"] not in chosen and not p["injury_n"]]
+        if leftover and fillers:
+            self.assertGreaterEqual(min(fillers), max(leftover))
+
+    def test_small_squad_gives_a_shorter_bench(self):
+        from squad_depth import lineup_suggestion
+        squad = full_squad()[:14]
+        lineup = lineup_suggestion(FORMATION, squad)
+        available = {p["uid"] for p in squad if not p["injury_n"]}
+        self.assertLessEqual(len(lineup["bench"]), 9)
+        self.assertEqual(set(self.ids(lineup["bench"])), available - set(self.ids(lineup["starters"])))
+
+    def test_bench_includes_a_goalkeeper_when_one_is_available(self):
+        from squad_depth import lineup_suggestion
+        # Only one spare keeper, and he fits no outfield slot, so ranking alone would leave him out.
+        squad = [squad_player(1, ("GK",), ca=120)]
+        outfield = ("DR", "DC", "DL", "DM", "MC", "AMR", "AML", "ST")
+        uid = 2
+        for role in outfield:
+            for ca in (120, 110, 100):
+                squad.append(squad_player(uid, (role,), ca=ca))
+                uid += 1
+        squad += [squad_player(20, ("DC",)), squad_player(21, ("MC",))]
+        keeper = squad_player(99, ("GK",), ca=50)
+        keeper["positions"] = [18 if place == "GK" else 1 for place in fmapi.POSITION_KEYS]
+        squad.append(keeper)
+        lineup = lineup_suggestion(FORMATION, squad)
+        self.assertEqual(len(lineup["bench"]), 9)
+        self.assertIn(99, self.ids(lineup["bench"]))
+        self.assertEqual(lineup["starters"][0][1]["uid"], 1)
+
+    def test_rotation_does_not_repeat_starters_and_reports_rested_starters(self):
+        from squad_depth import lineup_suggestion
+        squad = full_squad()
+        lineup = lineup_suggestion(FORMATION, squad)
+        starters = set(self.ids(lineup["starters"]))
+        rotation = self.ids(lineup["rotation"])
+        self.assertEqual(len(lineup["rotation"]), 11)
+        self.assertTrue(rotation)
+        self.assertFalse(set(rotation) & starters)
+        self.assertEqual(len(set(rotation)), len(rotation))
+        self.assertEqual({p["uid"] for p in lineup["rested"]}, starters - set(rotation))
+
+    def test_injured_players_are_left_out_everywhere(self):
+        from squad_depth import lineup_suggestion
+        squad = full_squad()
+        injured = {p["uid"] for p in squad if p["injury_n"]}
+        lineup = lineup_suggestion(FORMATION, squad)
+        picked = (set(self.ids(lineup["starters"])) | set(self.ids(lineup["bench"]))
+                  | set(self.ids(lineup["rotation"])) | {p["uid"] for p in lineup["rested"]})
+        self.assertTrue(injured)
+        self.assertFalse(picked & injured)
 
 
 if __name__ == "__main__":

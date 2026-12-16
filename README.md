@@ -1,6 +1,6 @@
 # FM27 Editor for macOS
 
-**FM27 Editor 1.3 for Apple Silicon Mac** · Free · 简体中文 / 繁體中文 / English
+**FM27 Editor 1.4 for Apple Silicon Mac** · Free · 简体中文 / 繁體中文 / English
 
 下载仓库里的预编译包即可打开，不必自行构建，也不必安装 Python。
 
@@ -15,8 +15,8 @@ A lightweight real-time editor for Football Manager 27 on Apple silicon Macs, wi
 - **下载 / 下載 / Download** · [FM27-Editor-1.3-macOS-arm64.zip](FM27-Editor-1.3-macOS-arm64.zip)
 - **更新日志 / 更新日誌 / Changelog** · [CHANGELOG.md](CHANGELOG.md)
 - **许可 / 許可 / License** · 开源，采用 [GPL-3.0-or-later](LICENSE) / 開源，採用 [GPL-3.0-or-later](LICENSE)
-- **兼容 / 相容 / Compatibility** · Apple 芯片 Mac；仅 Steam 桌面版 FM27。支持 Steam 默认库、自定义库和手动选择安装位置。目前内置 **27.0.1**（Steam 构建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 配置。阵容深度、签入自由球员和释放自由身适用于 **27.1.1**。
-  Apple 晶片 Mac；僅 Steam 桌面版 FM27。支援 Steam 預設庫、自訂庫和手動選擇安裝位置。目前內建 **27.0.1**（Steam 構建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 設定。陣容深度、簽入自由球員和釋放自由身適用於 **27.1.1**。
+- **兼容 / 相容 / Compatibility** · Apple 芯片 Mac；仅 Steam 桌面版 FM27。支持 Steam 默认库、自定义库和手动选择安装位置。目前内置 **27.0.1**（Steam 构建 `26385295`）、**27.1.1**（`26797085`）和 **27.2.0**（`27154886`，游戏版本 27.2.0.2531741）的 arm64 配置。阵容深度、签入自由球员和释放自由身适用于 **27.1.1** 和 **27.2.0**。
+  Apple 晶片 Mac；僅 Steam 桌面版 FM27。支援 Steam 預設庫、自訂庫和手動選擇安裝位置。目前內建 **27.0.1**（Steam 構建 `26385295`）、**27.1.1**（`26797085`）和 **27.2.0**（`27154886`，遊戲版本 27.2.0.2531741）的 arm64 設定。陣容深度、簽入自由球員和釋放自由身適用於 **27.1.1** 和 **27.2.0**。
 - **不支持 / 不支援 / Not supported** · Intel Mac、Epic 版、Football Manager Touch、Windows。只建议用于单人存档。 / 只建議用於單人存檔。
 - **签名 / 簽名 / Signing** · 发布包是本机构建的临时签名，尚未经过 Apple 公证。解压后首次打开时，系统可能提示无法验证开发者。
   發布包是本機構建的臨時簽名，尚未經過 Apple 公證。解壓後首次打開時，系統可能提示無法驗證開發者。
@@ -48,7 +48,17 @@ FM27 Editor 面向想快速修改球员 CA／PA、伤病、体能与士气、合
 
 ### 阵容深度与补强筛选
 
-**27.1.1**（构建 `26797085`）读档后，在主界面点击「阵容深度」（需要已载入有执教球队的存档）。窗口读取执教球队当前战术的有球／无球站位和槽位对应关系，按位置熟练度与关键属性给出「建议首发」「建议替补」，并标出「缺首发」或「缺专职替补」。每名球员只分配一次，伤员不参与分配。这些是编辑器内的推荐，不会改写游戏里的首发阵容。
+**27.1.1**（构建 `26797085`）或 **27.2.0**（`27154886`）读档后，在主界面点击「阵容深度」（需要已载入有执教球队的存档）。窗口读取执教球队当前战术的有球／无球站位和槽位对应关系，按位置熟练度与关键属性给出「建议首发」「建议替补」，并标出「缺首发」或「缺专职替补」。每名球员只分配一次，伤员不参与分配。这些是编辑器内的推荐，不会改写游戏里的首发阵容。
+
+阵容深度窗口分为两个标签页。「阵容深度」保留按位置列出的建议首发和建议替补；「首发 / 替补 / 轮换」把同一套分配整理成整队建议：
+
+- **建议首发（首发 11 人）** · 当前战术 11 个位置各自的建议首发，按阵型顺序排列，并显示适配分、体能和锐度。
+- **替补席** · 先列出各位置的建议替补，再按各位置的最佳适配分补上其余未受伤的本队球员，最多 9 人。如果有可用门将而替补席里没有门将，会尽量补上一名。
+- **轮换首发** · 从建议首发以外的未受伤球员中，用同样的方法选出另一套 11 人，并在下方列出轮换时休息的建议首发。
+
+![首发 / 替补 / 轮换 / 首發 / 替補 / 輪換 / Starting XI, subs and rotation](screenshots/lineup-suggestions.png)
+
+体能和锐度只作参考，不参与排序；停赛和近期表现未计入。这些建议只显示在编辑器里，不会写入游戏的首发或替补名单。
 
 在游戏中布置战术，或从网上下载战术并在游戏里应用后，离开战术页面，再点「读取当前战术」刷新。选中一个位置后，可用「为所选位置找人」按「最高转会费参考 (£)」或「只看自由身」从当前存档筛选候选人；双击候选人可打开其球员详情。默认开启「现实优先」，参考本队实力和球员所属俱乐部的声望，较低声望的球队优先显示本国候选人。选中候选球员后，可点「复制姓名」或按 `⌘C`。转会费参考游戏标价或身价，实际加盟意愿请在游戏中确认。
 
@@ -63,7 +73,7 @@ FM27 Editor 面向想快速修改球员 CA／PA、伤病、体能与士气、合
 
 - Apple 芯片 Mac
 - Steam 版 FM27。编辑器会查找 Steam 游戏库中的安装位置，也兼容 `/Applications/fm.app`。
-- 目前内置 **27.0.1**（Steam 构建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 配置。阵容深度、签入自由球员和释放自由身适用于 **27.1.1**。游戏更新后若构建号变化，编辑器可能提示当前构建未受支持。
+- 目前内置 **27.0.1**（Steam 构建 `26385295`）、**27.1.1**（`26797085`）和 **27.2.0**（`27154886`）的 arm64 配置。阵容深度、签入自由球员和释放自由身适用于 **27.1.1** 和 **27.2.0**。游戏更新后若构建号变化，编辑器可能提示当前构建未受支持。
 - 使用预编译包时，不必安装 Python，也不必自行构建。
 
 ### 下载与使用
@@ -99,7 +109,7 @@ python3 build.py --standalone
 ### 常见问题
 
 **游戏更新补丁后怎么办？**  
-目前按 Steam 构建号适配。如果游戏更新后构建号变了，编辑器可能会提示当前构建未受支持。这时先不要继续改档，等本项目补上对应构建的配置后再用。双阶段阵容深度、签入自由球员和释放自由身适用于 **27.1.1**（`26797085`）。其他已支持构建仍可做日常球员和俱乐部编辑。
+目前按 Steam 构建号适配。如果游戏更新后构建号变了，编辑器可能会提示当前构建未受支持。这时先不要继续改档，等本项目补上对应构建的配置后再用。双阶段阵容深度、签入自由球员和释放自由身适用于 **27.1.1**（`26797085`）和 **27.2.0**（`27154886`）。其他已支持构建仍可做日常球员和俱乐部编辑。
 
 **打开时提示“无法验证开发者”怎么办？**  
 这个应用是本机构建、使用临时签名，尚未经过 Apple 公证，系统可能拦截。请先尝试打开，如果被拦截，再到「系统设置 → 隐私与安全性」里允许打开这个应用。仓库提供预编译 zip，但并不是已公证的安装包。
@@ -143,7 +153,17 @@ FM27 Editor 面向想快速修改球員 CA／PA、傷病、體能與士氣、合
 
 ### 陣容深度與補強篩選
 
-**27.1.1**（構建 `26797085`）讀檔後，在主介面點擊「陣容深度」（需要已載入有執教球隊的存檔）。視窗讀取執教球隊當前戰術的有球／無球站位和槽位對應關係，按位置熟練度與關鍵屬性給出「建議首發」「建議替補」，並標出「缺首發」或「缺專職替補」。每名球員只分配一次，傷員不參與分配。這些是編輯器內的推薦，不會改寫遊戲裡的首發陣容。
+**27.1.1**（構建 `26797085`）或 **27.2.0**（`27154886`）讀檔後，在主介面點擊「陣容深度」（需要已載入有執教球隊的存檔）。視窗讀取執教球隊當前戰術的有球／無球站位和槽位對應關係，按位置熟練度與關鍵屬性給出「建議首發」「建議替補」，並標出「缺首發」或「缺專職替補」。每名球員只分配一次，傷員不參與分配。這些是編輯器內的推薦，不會改寫遊戲裡的首發陣容。
+
+陣容深度視窗分為兩個標籤頁。「陣容深度」保留按位置列出的建議首發和建議替補；「首發 / 替補 / 輪換」把同一套分配整理成整隊建議：
+
+- **建議首發（首發 11 人）** · 當前戰術 11 個位置各自的建議首發，按陣型順序排列，並顯示適配分、體能和銳度。
+- **替補席** · 先列出各位置的建議替補，再按各位置的最佳適配分補上其餘未受傷的本隊球員，最多 9 人。如果有可用門將而替補席裡沒有門將，會盡量補上一名。
+- **輪換首發** · 從建議首發以外的未受傷球員中，用同樣的方法選出另一套 11 人，並在下方列出輪換時休息的建議首發。
+
+![首发 / 替补 / 轮换 / 首發 / 替補 / 輪換 / Starting XI, subs and rotation](screenshots/lineup-suggestions.png)
+
+體能和銳度只作參考，不參與排序；停賽和近期表現未計入。這些建議只顯示在編輯器裡，不會寫入遊戲的首發或替補名單。
 
 在遊戲中佈置戰術，或從網上下載戰術並在遊戲裡應用後，離開戰術頁面，再點「讀取當前戰術」刷新。選中一個位置後，可用「為所選位置找人」按「最高轉會費參考 (£)」或「只看自由身」從當前存檔篩選候選人；雙擊候選人可打開其球員詳情。預設開啟「現實優先」，參考本隊實力和球員所屬俱樂部的聲望，較低聲望的球隊優先顯示本國候選人。選中候選球員後，可點「複製姓名」或按 `⌘C`。轉會費參考遊戲標價或身價，實際加盟意願請在遊戲中確認。
 
@@ -158,7 +178,7 @@ FM27 Editor 面向想快速修改球員 CA／PA、傷病、體能與士氣、合
 
 - Apple 晶片 Mac
 - Steam 版 FM27。編輯器會查找 Steam 遊戲庫中的安裝位置，也相容 `/Applications/fm.app`。
-- 目前內建 **27.0.1**（Steam 構建 `26385295`）和 **27.1.1**（`26797085`）的 arm64 設定。陣容深度、簽入自由球員和釋放自由身適用於 **27.1.1**。遊戲更新後若構建號變化，編輯器可能提示當前構建未受支援。
+- 目前內建 **27.0.1**（Steam 構建 `26385295`）、**27.1.1**（`26797085`）和 **27.2.0**（`27154886`）的 arm64 設定。陣容深度、簽入自由球員和釋放自由身適用於 **27.1.1** 和 **27.2.0**。遊戲更新後若構建號變化，編輯器可能提示當前構建未受支援。
 - 使用預先編譯的壓縮包時，不必安裝 Python，也不必自行構建。
 
 ### 下載與使用
@@ -194,7 +214,7 @@ python3 build.py --standalone
 ### 常見問題
 
 **遊戲更新補丁後怎麼辦？**  
-目前按 Steam 構建號適配。如果遊戲更新後構建號變了，編輯器可能會提示當前構建未受支援。這時先不要繼續改檔，等本專案補上對應構建的設定後再用。雙階段陣容深度、簽入自由球員和釋放自由身適用於 **27.1.1**（`26797085`）。其他已支援構建仍可做日常球員和俱樂部編輯。
+目前按 Steam 構建號適配。如果遊戲更新後構建號變了，編輯器可能會提示當前構建未受支援。這時先不要繼續改檔，等本專案補上對應構建的設定後再用。雙階段陣容深度、簽入自由球員和釋放自由身適用於 **27.1.1**（`26797085`）和 **27.2.0**（`27154886`）。其他已支援構建仍可做日常球員和俱樂部編輯。
 
 **打開時提示「無法驗證開發者」怎麼辦？**  
 這個應用是本機構建、使用臨時簽名，尚未經過 Apple 公證，系統可能攔截。請先嘗試打開，如果被攔截，再到「系統設定 → 隱私與安全性」裡允許打開這個應用。倉庫提供預先編譯的 zip，但並不是已公證的安裝包。
@@ -236,7 +256,17 @@ Changes are written into the running game first, and only become permanent after
 
 ### Squad Depth and recruitment
 
-On **27.1.1** (build `26797085`), load a save that has a managed club and open **Squad Depth**. The window reads the active tactic's in-possession and out-of-possession shapes and the pairing between them. It uses positional familiarity and key attributes to suggest a starter and a backup for each of the 11 slots, marks **No Starter** / **No Dedicated Backup** gaps, assigns each player only once, and leaves injured players out of the assignment. These are recommendations inside the editor; they do not rewrite the in-game starting XI.
+On **27.1.1** (build `26797085`) or **27.2.0** (`27154886`), load a save that has a managed club and open **Squad Depth**. The window reads the active tactic's in-possession and out-of-possession shapes and the pairing between them. It uses positional familiarity and key attributes to suggest a starter and a backup for each of the 11 slots, marks **No Starter** / **No Dedicated Backup** gaps, assigns each player only once, and leaves injured players out of the assignment. These are recommendations inside the editor; they do not rewrite the in-game starting XI.
+
+The Squad Depth window has two tabs. **Squad Depth** keeps the per-slot suggested starter and backup. **Starting XI / Subs / Rotation** turns the same assignments into suggestions for the whole team:
+
+- **Suggested Starting XI** · The suggested starter for each of the 11 slots of the current tactic, in formation order, with fit score, fitness, and sharpness.
+- **Substitutes** · The suggested backups for each slot first, then other uninjured squad players ranked by their best fit across the slots, up to 9 players. If a goalkeeper is available and the bench has none, one is added when possible.
+- **Rotation XI** · Another eleven chosen the same way from the uninjured players outside the suggested starting XI. The suggested starters who rest in the rotation are listed below.
+
+![首发 / 替补 / 轮换 / 首發 / 替補 / 輪換 / Starting XI, subs and rotation](screenshots/lineup-suggestions.png)
+
+Fitness and sharpness are for reference only and do not affect the picks; suspensions and recent form are not included. These suggestions are shown only in the editor and are not written to the in-game starting XI or bench.
 
 After you set a tactic in FM, or download a tactic and apply it in-game, leave the tactics screen and click **Read Current Tactic** to refresh. Select a slot, then use **Find Players for Selected Slot** with **Max. Indicative Fee (£)** or **Free Agents Only** to shortlist candidates from the current save. Double-click a candidate to open their player details. Realistic Targets is enabled by default. It uses your first-team level and the candidate club’s reputation. Lower-reputation clubs see local candidates first. Select a candidate and click **Copy Name** or press `⌘C`. Fee estimates use asking prices or values. Check willingness to join in FM27.
 
@@ -251,7 +281,7 @@ After you set a tactic in FM, or download a tactic and apply it in-game, leave t
 
 - Apple silicon Mac
 - Steam FM27. The editor checks Steam library folders and still supports `/Applications/fm.app`.
-- Currently ships arm64 profiles for **27.0.1** (Steam build `26385295`) and **27.1.1** (`26797085`). Squad Depth, free-agent signing, and release are available on **27.1.1**. After a game update, if the build number changes, the editor may report that the current build is not supported.
+- Currently ships arm64 profiles for **27.0.1** (Steam build `26385295`), **27.1.1** (`26797085`), and **27.2.0** (`27154886`, game version 27.2.0.2531741). Squad Depth, free-agent signing, and release are available on **27.1.1** and **27.2.0**. After a game update, if the build number changes, the editor may report that the current build is not supported.
 - The prebuilt zip can be used as is. You do not need to install Python or build the app yourself.
 
 ### Download and use
@@ -287,7 +317,7 @@ python3 build.py --standalone
 ### FAQ
 
 **What happens after a game update?**  
-The editor is matched to Steam build numbers. If an update changes the build number, the editor may report that the current build is not supported. Do not keep editing that save until this project has a profile for the new build. Dual-phase Squad Depth, free-agent signing, and release are available on **27.1.1** (`26797085`). Everyday player and club editing is available on the other supported builds.
+The editor is matched to Steam build numbers. If an update changes the build number, the editor may report that the current build is not supported. Do not keep editing that save until this project has a profile for the new build. Dual-phase Squad Depth, free-agent signing, and release are available on **27.1.1** (`26797085`) and **27.2.0** (`27154886`). Everyday player and club editing is available on the other supported builds.
 
 **What if macOS says it can't verify the developer?**  
 The app is built locally with an ad-hoc signature and is not notarized by Apple, so macOS may block it. Try opening it, then allow it in System Settings → Privacy & Security if it is blocked. The repository ships a prebuilt zip, but it is not a notarized installer.

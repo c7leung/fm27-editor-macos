@@ -17,11 +17,32 @@ LAY = _load_layout()
 NEXT_SEASON_WAGE_BUILD = UUID("F53EAD40-BD51-307F-9BD8-BA24577BF2AF").bytes
 NEXT_SEASON_WAGE_FINANCE_VTABLE = 0x567A398
 NEXT_SEASON_WAGE_OFFSET = 0x834
+# FM 27.2.0, Steam build 27154886. db::CLUB_FINANCE vtable, from its type info in the arm64 plugin.
+BUILD_2720 = UUID("ACF6B30F-5992-3577-A193-257A78A01735").bytes
+NEXT_SEASON_WAGE_VTABLES = {
+    NEXT_SEASON_WAGE_BUILD: NEXT_SEASON_WAGE_FINANCE_VTABLE,
+    BUILD_2720: 0x56D8618,
+}
 
 # macOS Steam profiles: GAME_UI and TRAINING_MANAGER static pointer offsets.
 SAVE_LAYOUTS = {
     UUID("2A2D0ED6-324E-3D0D-A27D-10AEDBD0E270").bytes: (0x5740B60, 0x5741740),
     NEXT_SEASON_WAGE_BUILD: (0x5784B60, 0x5785758),
+    BUILD_2720: (0x57E0B60, 0x57E1778),
+}
+
+# Static pointer to the tactics human managers keep, and the in-game date used when signing.
+TACTIC_MANAGERS = {
+    NEXT_SEASON_WAGE_BUILD: 0x5788320,
+    BUILD_2720: 0x57E4398,
+}
+SIGNING_DATES = {
+    NEXT_SEASON_WAGE_BUILD: 0x5791DC8,
+    BUILD_2720: 0x57EDE40,
+}
+# On 27.2.0 the human manager's club sits at 0xC8 instead of the layout's 0x98.
+MANAGER_CLUB_OFFSETS = {
+    BUILD_2720: 0xC8,
 }
 
 # The role record starts eight bytes later on Apple silicon than on Steam Windows.
@@ -427,8 +448,9 @@ def _next_season_wage_budget_address(finance, profile):
     if not profile or not (base := profile["gp_base"]):
         return None
     vtable = peek(finance, 8)
-    if (vtable and int.from_bytes(vtable, "little") == base + NEXT_SEASON_WAGE_FINANCE_VTABLE
-            and _game_plugin_uuid(base) == NEXT_SEASON_WAGE_BUILD):
+    expected = NEXT_SEASON_WAGE_VTABLES.get(_game_plugin_uuid(base))
+    if (vtable and expected is not None
+            and int.from_bytes(vtable, "little") == base + expected):
         return finance + NEXT_SEASON_WAGE_OFFSET
     return None
 
@@ -467,7 +489,8 @@ def managed_club_teams(profile):
     for (entry,) in struct.iter_unpack("<Q", entries):
         if not _valid_ptr(entry):
             continue
-        club = int.from_bytes(peek(entry + fields["club"], 8) or b"", "little")
+        club_offset = MANAGER_CLUB_OFFSETS.get(_game_plugin_uuid(base), fields["club"])
+        club = int.from_bytes(peek(entry + club_offset, 8) or b"", "little")
         if not _valid_ptr(club):
             continue
         teams_begin = int.from_bytes(peek(club + LAY["club"]["teams"], 8) or b"", "little")
@@ -537,10 +560,11 @@ def _decode_tactic_shape(raw):
 def current_tactic(profile, team_ptr):
     """Read the managed team's active tactic and its stored phase pairing."""
     base = profile["gp_base"]
-    if not base or _game_plugin_uuid(base) != TACTIC_BUILD:
+    build = _game_plugin_uuid(base) if base else None
+    if build not in TACTIC_MANAGERS:
         raise RuntimeError(tr("当前游戏构建不支持读取双阶段战术"))
     fields = LAY["tactics"]
-    manager_root = _read_uint(base + 0x5788320, 8)
+    manager_root = _read_uint(base + TACTIC_MANAGERS[build], 8)
     if not _valid_ptr(manager_root):
         return None
     team_id = peek(team_ptr + fields["team_id"], 4)
@@ -921,9 +945,10 @@ def transfer_player(player_ptr, new_team_ptr, *, expected_uid):
 
 def signing_game_date():
     profile = arrays()
-    if not profile or not profile["players"][2] or _game_plugin_uuid(profile["gp_base"]) != TACTIC_BUILD:
+    build = _game_plugin_uuid(profile["gp_base"]) if profile and profile["gp_base"] else None
+    if not profile or not profile["players"][2] or build not in SIGNING_DATES:
         raise TransferError("当前 FM27 构建不支持签入自由球员")
-    raw = _read_uint(profile["gp_base"] + 0x5791DC8, 4)
+    raw = _read_uint(profile["gp_base"] + SIGNING_DATES[build], 4)
     value = _doy_to_date(raw >> 16, raw & 0x1FF)
     if not value or not 1900 <= raw >> 16 <= 2200:
         raise TransferError("无法读取存档中的日期")
@@ -942,7 +967,8 @@ def sign_free_agent(player_ptr, team_ptr, *, expected_uid, wage, expires, dry_ru
 def release_player(player_ptr, *, expected_uid):
     """Release a player from the managed senior squad after checking active selections."""
     profile = arrays()
-    if not profile or not profile["players"][2] or _game_plugin_uuid(profile["gp_base"]) != TACTIC_BUILD:
+    build = _game_plugin_uuid(profile["gp_base"]) if profile and profile["gp_base"] else None
+    if not profile or not profile["players"][2] or build not in TACTIC_MANAGERS:
         raise TransferError("当前游戏构建不支持核对解约所需的战术名单")
     team = get_field(player_ptr, "player", "team", 8)
     if not team or team not in managed_club_teams(profile):
@@ -953,7 +979,7 @@ def release_player(player_ptr, *, expected_uid):
     person = _read_uint(player_ptr + selection["player_person"], 4)
     club_teams = _pointer_vector(club_ptr(team) + LAY["club"]["teams"], 32)
     tactics = LAY["tactics"]
-    tactics_root = _read_uint(profile["gp_base"] + 0x5788320, 8)
+    tactics_root = _read_uint(profile["gp_base"] + TACTIC_MANAGERS[build], 8)
     managers = _pointer_vector(tactics_root + tactics["managers"], 64) if _valid_ptr(tactics_root) else ()
     if not person or person == 0xFFFFFFFF or not club_teams or not managers:
         raise TransferError("无法核对执教球队的比赛名单，已取消解约")
